@@ -9,7 +9,7 @@ In build order, most essential first. Tick items off as they are built, and move
 - [x] 3. When no price is given and it can't be known, such as street food or a restaurant dish: ask the user
 - [x] 4. Match packaged foods only when a specific brand or branded product is named, such as "Balaji" or "Maggi". Plain names such as "chips" or "cookies" never match a packaged food
 - [x] 5. Prices for packaged items in `food.db`, used when no price is given
-- [ ] 6. Basics with no good match: egg, milk, banana, curd, vada pav, plain momos
+- [x] 6. Basics with no good match: egg, milk, banana, curd, vada pav, plain momos
 - [ ] 7. Live link, with entries saved somewhere that survives a restart
 - [ ] 8. Spoken replies: read back the entry and the day's totals (Bulbul v4 Flash)
 

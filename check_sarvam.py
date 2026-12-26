@@ -22,6 +22,10 @@ ENTRIES = [
     ("samosa 2 chai 1 40", 40, ["piece", "cup"]),
     ("momos 60", 60, None),
     ("chips and cookies", 0, None),
+    ("2 eggs, toast and a glass of milk", 0, None),
+    ("ek vada pav 20 rupaye", 20, None),
+    ("दो केले और एक कटोरी दही", 0, None),
+    ("fries 90 and a coke 40", 130, None),
 ]
 
 

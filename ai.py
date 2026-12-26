@@ -24,10 +24,11 @@ SCHEMA = {
                     "amount_said": {"type": "string"},
                     "quantity": {"type": "number"},
                     "unit": {"type": "string", "enum": UNITS},
+                    "price_said": {"type": "string"},
                     "price_inr": {"type": "number"},
                     "price_is_for": {"type": "string", "enum": ["one", "all"]},
                 },
-                "required": ["name", "brand", "amount_said", "quantity", "unit", "price_inr", "price_is_for"],
+                "required": ["name", "brand", "amount_said", "quantity", "unit", "price_said", "price_inr", "price_is_for"],
                 "additionalProperties": False,
             },
         },
@@ -44,26 +45,31 @@ PROMPT = """You turn a food diary entry, in any Indian language, into JSON. Entr
 - amount_said: copy the words that give this item's amount: "2", "ek", "a bowl", "aadha plate", "x3", "100g". Use "" if they gave no amount for it. A price is not an amount.
 - quantity: amount_said as a number. "ek", "a" and "one" are 1, "do" is 2, "aadha" is 0.5, "100g" is 100, "half kg" is 500. Use 1 if amount_said is "".
 - unit: "gram" for a weight. If they say plate (प्लेट), katori (कटोरी), bowl, glass, cup or pack, keep it. Otherwise use "piece" for countable food, "cup" for tea and coffee, "pack" for packets, "serving" for the rest.
-- price_inr: the price stated for that item, or 0 if none was stated for it. "rs", "rupaye", "₹" and "@" mark a price, and so does a bare number of 10 or more at the end: "momos 60" cost 60.
+- price_said: copy the words that give this item's own price: "90", "20 rs", "@ 60". Use "" if it has none.
+- price_inr: price_said as a number, or 0. "rs", "rupaye", "₹" and "@" mark a price, and so does a bare number of 10 or more at the end: "momos 60" cost 60.
 - price_is_for: "one" if that price is for each piece ("each", "@", "ka ek"), otherwise "all".
 - total_price_inr: only a total they state for the whole entry, otherwise 0. If several foods come before a single price, that price is the total. Do not add anything up.
+Every number they say belongs somewhere: an amount, a price or the total.
 Never add a food that was not mentioned. Never estimate amounts, calories or prices."""
 
 
-def _example(name, brand, said, quantity, unit, price=0, price_is_for="all"):
+def _example(name, brand, said, quantity, unit, price=0, price_is_for="all", price_said=None):
     return {"name": name, "brand": brand, "amount_said": said, "quantity": quantity, "unit": unit,
-            "price_inr": price, "price_is_for": price_is_for}
+            "price_said": price_said or (str(price) if price else ""), "price_inr": price,
+            "price_is_for": price_is_for}
 
 
 EXAMPLES = [
     ("noodles with manchurian around 150g, 200 rs",
      [_example("noodles", "", "around 150g", 150, "gram"),
       _example("manchurian", "", "", 1, "serving")], 200),
-    ("idli x3 @ 15", [_example("idli", "", "x3", 3, "piece", 15, "one")], 0),
+    ("idli x3 @ 15", [_example("idli", "", "x3", 3, "piece", 15, "one", "@ 15")], 0),
     ("kurkure 20", [_example("kurkure", "kurkure", "", 1, "pack", 20)], 0),
     ("ate thali 150", [_example("thali", "", "", 1, "serving", 150)], 0),
     ("3 puri bhaji 50",
      [_example("puri", "", "3", 3, "piece"), _example("bhaji", "", "", 1, "serving")], 50),
+    ("2 dosa 80 and a lassi 30",  # a price after each food
+     [_example("dosa", "", "2", 2, "piece", 80), _example("lassi", "", "a", 1, "glass", 30)], 0),
     ("एक समोसा और दो चाय",
      [_example("samosa", "", "एक", 1, "piece"), _example("chai", "", "दो", 2, "cup")], 0),
 ]

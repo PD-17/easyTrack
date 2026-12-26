@@ -62,7 +62,7 @@ def _same(a, b):
 
 
 def candidates(name, brand="", limit=15):
-    """Foods sharing at least half the words in name, best first. Packets only if the brand fits."""
+    """Foods sharing at least half the words in name, best first. When a named brand fits, only its packets."""
     wanted = _words(name)
     if not wanted:
         return []
@@ -77,6 +77,8 @@ def candidates(name, brand="", limit=15):
         if hits * 2 >= len(wanted):
             spelled_same = sum(w in words for w in wanted)
             found.append((-hits, -spelled_same, len(words), food["name"], food))
+    if any(is_packaged(f[4]) for f in found):  # "Dairy Milk" is a chocolate, not milk
+        found = [f for f in found if is_packaged(f[4])]
     found.sort(key=lambda f: f[:4])
     return [f[4] for f in found[:limit]]
 

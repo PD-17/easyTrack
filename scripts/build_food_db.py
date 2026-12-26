@@ -1,9 +1,10 @@
-"""Build data/food.db from Katori, packaged foods, INDB, and our own aliases and weights.
+"""Build data/food.db from Katori, packaged foods, INDB, USDA, and our own aliases and weights.
 
 Get the sources once, from the project folder:
   git clone https://github.com/Vshivam01/indian-food-nutrition-dataset.git sources/katori
   git clone https://github.com/sarthakmeher/Indian-Packaged-Foods-Decision-Tree-Classification.git sources/packaged
   git clone https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-.git sources/indb
+  git clone https://github.com/maxsu/USDA-SR28.git sources/usda
   pip install pandas openpyxl
 Then run: python scripts/build_food_db.py
 """
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 KATORI = ROOT / "sources" / "katori" / "katori-indian-food-dataset.csv"
 PACKAGED_CSV = ROOT / "sources" / "packaged" / "packaged_foods_india-Ieivcg.csv"
 INDB = ROOT / "sources" / "indb" / "INDB.xlsx"
+USDA = ROOT / "sources" / "usda"
 DB = ROOT / "data" / "food.db"
 
 # Grams in ONE piece, where Katori's serving is several pieces.
@@ -51,7 +53,75 @@ EXTRA_PACKAGED = [
 # The packaged dataset has a few impossible prices, such as Rs 1.20 for Maggi.
 LOWEST_PRICE = 5
 
+# Everyday foods from USDA's Standard Reference 28 (public domain).
+# our name, USDA id, grams per serving, grams per piece (mostly USDA's own weights; None = general portions)
+BASICS = [
+    ("Boiled egg", "01129", 50, 50),
+    ("Curd (dahi)", "01116", None, None),
+    ("Banana", "09040", 118, 118),
+    ("Apple", "09003", 182, 182),
+    ("Orange", "09200", 131, 131),
+    ("Mango", "09176", None, 200),  # our rough weight for an Indian mango
+    ("Papaya", "09226", None, None),
+    ("Watermelon", "09326", None, None),
+    ("French fries", "21138", 117, 117),
+    ("Potato chips", "19411", 28, None),
+    ("Bread", "18069", 25, 25),
+    ("Toast", "18070", 22, 22),
+    ("Pav", "18350", 44, 44),
+    ("Butter", "01001", 14.2, None),
+    ("Ghee", "01003", 12.8, None),
+    ("Cheese slice", "01253", 21, 21),
+    ("Oats porridge (with water)", "08121", 234, None),
+    ("Cola", "14148", None, None),
+    ("Vanilla ice cream", "19095", 66, 66),
+    ("Milk chocolate", "19120", 44, None),
+]
+USDA_NUTRIENTS = ("208", "203", "205", "204")  # kcal, protein, carbs, fat
+
+# Indian Food Composition Tables 2017 (National Institute of Nutrition).
+# name, kcal, protein, carbs, fat per 100 g
+IFCT = [
+    ("Paneer", 257.9, 18.9, 12.4, 14.8),  # L003
+    ("Milk", 72.9, 3.3, 4.9, 4.5),  # L002, whole cow's milk
+]
+
+# One vada pav, in grams: our own rough recipe, worked out from USDA ingredients.
+VADA_PAV = {"18350": 44, "11367": 50, "16157": 12, "04582": 8}  # pav, potato, besan, oil soaked up
+VADA_PAV_GRAMS = 120  # the ingredients plus water in the batter
+
+# No open source covers plain momos, so these copy the label of a frozen brand.
+# our name, packaged food
+MOMOS = [("Momos (veg)", "Prasuma Cheesy Spicy Vegetable Momos"),
+         ("Chicken momos", "Prasuma Desi Chicken Momos")]
+MOMO_GRAMS = 25  # our estimate; a plate is six
+
 ALIASES = {
+    "boiled egg": ["egg", "eggs", "boiled eggs", "anda", "ande", "अंडा", "अंडे"],
+    "milk": ["doodh", "glass of milk", "दूध"],
+    "curd (dahi)": ["curd", "dahi", "yogurt", "yoghurt", "plain curd", "दही"],
+    "paneer": ["पनीर"],
+    "banana": ["bananas", "kela", "kele", "केला", "केले"],
+    "apple": ["apples", "seb", "सेब"],
+    "orange": ["oranges", "santra", "संतरा"],
+    "mango": ["mangoes", "mangos", "aam", "आम"],
+    "papaya": ["papita", "पपीता"],
+    "watermelon": ["tarbooz", "tarbuj", "तरबूज"],
+    "french fries": ["fries", "finger chips"],
+    "potato chips": ["chips", "aloo chips", "चिप्स"],
+    "bread": ["bread slice", "bread slices", "white bread", "ब्रेड"],
+    "toast": ["toasts", "bread toast"],
+    "pav": ["pao", "bun", "पाव"],
+    "butter": ["makhan", "मक्खन"],
+    "ghee": ["घी"],
+    "cheese slice": ["cheese slices", "cheese"],
+    "oats porridge (with water)": ["oats", "oatmeal", "oats porridge", "ओट्स"],
+    "cola": ["coke", "coca cola", "coca-cola", "pepsi", "cold drink", "soft drink", "कोल्ड ड्रिंक"],
+    "vanilla ice cream": ["ice cream", "icecream", "आइसक्रीम"],
+    "milk chocolate": ["chocolate", "चॉकलेट"],
+    "vada pav": ["vada pao", "wada pav", "vadapav", "वड़ा पाव", "वडा पाव"],
+    "momos (veg)": ["momos", "momo", "veg momos", "veg momo", "मोमोज", "मोमो"],
+    "chicken momos": ["chicken momo"],
     "samosa": ["samose", "samosas", "समोसा", "समोसे"],
     "chai": ["tea", "chaha", "चाय"],
     "roti": ["rotis", "chapati", "chapatis", "phulka", "रोटी"],
@@ -124,6 +194,17 @@ def read_indb():
                round(r.fat_g, 1), flagged)
 
 
+def read_usda():
+    """{id: (kcal, protein, carbs, fat)} per 100 g."""
+    found = {}
+    with open(USDA / "NUT_DATA.txt", encoding="latin-1") as f:
+        for line in f:
+            food_id, nutrient, amount = line.replace("~", "").split("^")[:3]
+            if nutrient in USDA_NUTRIENTS:
+                found.setdefault(food_id, {})[nutrient] = float(amount)
+    return {i: tuple(n.get(c, 0) for c in USDA_NUTRIENTS) for i, n in found.items()}
+
+
 def main():
     DB.parent.mkdir(exist_ok=True)
     DB.unlink(missing_ok=True)
@@ -171,6 +252,19 @@ def main():
 
     for name, kcal, protein, carbs, fat, flagged in read_indb():
         add(name, None, None, kcal, protein, carbs, fat, "INDB", "low", flagged=flagged)
+
+    usda = read_usda()
+    for name, food_id, serving, piece in BASICS:
+        add(name, serving, piece, *usda[food_id], "USDA SR28", "medium")
+    for name, *values in IFCT:
+        add(name, None, None, *values, "IFCT 2017", "high")
+    vada_pav = [sum(usda[i][n] * grams for i, grams in VADA_PAV.items()) / VADA_PAV_GRAMS for n in range(4)]
+    add("Vada pav", VADA_PAV_GRAMS, VADA_PAV_GRAMS, *(round(v, 1) for v in vada_pav),
+        "Our recipe, USDA ingredients", "low")
+    for name, packaged in MOMOS:
+        values = con.execute("select kcal_100g, protein_100g, carbs_100g, fat_100g from foods"
+                             " where name = ?", (packaged,)).fetchone()
+        add(name, 6 * MOMO_GRAMS, MOMO_GRAMS, *values, "Packaged momos label", "low")
 
     for name, others in ALIASES.items():
         row = con.execute("select food_id from aliases where alias = ?", (name,)).fetchone()

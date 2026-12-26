@@ -258,7 +258,8 @@ def show_item(item):
             st.pills(f"How many {unit}s did you have?", list(QUICK_AMOUNTS), key=f"quick-{key}",
                      on_change=set_quick_amount, args=(key,))
         if item["ask_weight"]:
-            weight_input(key, f"What does {amount(quantity, unit)} weigh, in grams? Check the label.")
+            weight_input(key, f"What does {amount(quantity, unit)} weigh, in grams?"
+                              + (" Check the label." if unit == "pack" else ""))
 
         with st.expander("Edit details", icon=":material/tune:", expanded=item["open"]):
             others = [label for label in food.by_label() if label not in item["options"]]
@@ -377,4 +378,5 @@ else:
 show_today()
 st.caption("Nutrition values are estimates. Data: [Katori](https://getkatori.com/data) "
            "and [Indian Packaged Foods](https://data.mendeley.com/datasets/rhswn9z9xr/1), both CC BY 4.0, "
-           "and [INDB](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-).")
+           "[INDB](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-), "
+           "[USDA](https://fdc.nal.usda.gov) and [IFCT 2017](https://www.nin.res.in).")
