@@ -1,13 +1,14 @@
 # Colours and fonts. Hind and Baloo 2 also cover Devanagari, so Hindi and Marathi entries match.
-# White and light green, also on devices set to dark mode.
+# Black with green, also on devices set to light mode.
 [theme]
-base = "light"
-primaryColor = "#28804b"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#eaf7ec"
-textColor = "#1c2b20"
-borderColor = "#c3e3c9"
-linkColor = "#2a7a45"
+base = "dark"
+primaryColor = "#2b8650"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#10231a"
+textColor = "#eaf7ec"
+borderColor = "#2c5a3d"
+linkColor = "#8fd9a2"
+orangeTextColor = "#ffb870"  # the "Estimate" label
 font = "Hind:https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&display=swap"
 headingFont = "'Baloo 2':https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&display=swap"
 baseRadius = "0.75rem"
