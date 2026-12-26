@@ -3,10 +3,10 @@ from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 import streamlit as st
-from supabase import create_client
 
 import ai
 import food
+import storage
 
 IST = ZoneInfo("Asia/Kolkata")
 LANGUAGES = {"Detect for me": "unknown", "Hindi": "hi-IN", "English": "en-IN",
@@ -17,41 +17,13 @@ LANGUAGES = {"Detect for me": "unknown", "Hindi": "hi-IN", "English": "en-IN",
 st.set_page_config(page_title="Food + expense tracker", page_icon="🍛")
 
 
-@st.cache_resource
-def db():
-    return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def load_indb():
-    """INDB lives only in Supabase. Supabase returns at most 1,000 rows a time."""
-    rows = []
-    while True:
-        page = (db().table("indb_dishes").select("name, kcal_100g, protein_100g")
-                .eq("flagged", False).order("food_code")
-                .range(len(rows), len(rows) + 999).execute().data)
-        rows += page
-        if len(page) < 1000:
-            break
-    return [food.from_indb(r) for r in rows]
-
-
-def indb_foods():
-    try:
-        return load_indb()
-    except Exception as error:  # the other databases still work
-        print("INDB not available:", repr(error))
-        return []
-
-
 def find_foods(names):
     """Exact names first, then a search of every database, with Sarvam picking the match."""
-    indb = indb_foods()
     found, unsure = {}, {}
     for name in names:
-        found[name] = {"food": food.exact(name, indb), "options": []}
+        found[name] = {"food": food.exact(name), "options": []}
         if found[name]["food"] is None:
-            options = food.candidates(name, indb)
+            options = food.candidates(name)
             if options:
                 unsure[name] = options
     if unsure:
@@ -150,8 +122,7 @@ if draft:
     save, discard = st.columns(2)
     if save.button("Save", type="primary", width="stretch"):
         try:
-            db().rpc("save_entry", {"p_visitor": visitor, "p_text": draft["text"],
-                                    "p_total": price, "p_items": log_rows}).execute()
+            storage.save_entry(visitor, draft["text"], price, log_rows)
         except Exception as error:
             print("save failed:", repr(error))
             st.error("Couldn't save. Your entry is still here, so try again.")
@@ -165,9 +136,8 @@ if draft:
 
 # 3. Today's logs, both read from the same saved entries
 start = datetime.combine(datetime.now(IST).date(), time.min, IST)
-entries = (db().table("entries").select("*, entry_items(*)").eq("visitor_id", visitor)
-           .gte("created_at", start.isoformat()).order("created_at", desc=True).execute().data)
-items = [i for e in entries for i in e["entry_items"]]
+entries = storage.entries_since(visitor, start)
+items = [i for e in entries for i in e["items"]]
 
 st.subheader("Today")
 kcal, protein, spent = st.columns(3)

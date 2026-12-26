@@ -16,26 +16,13 @@ def _load():
     foods = {r["id"]: dict(r) for r in con.execute("select * from foods where flagged = 0")}
     aliases = {r["alias"]: foods[r["food_id"]] for r in con.execute("select * from aliases")}
     portions = {(r["food_word"], r["unit"]): r["grams"] for r in con.execute("select * from portions")}
-    indb_aliases = {r["alias"]: r["food_name"] for r in con.execute("select * from indb_aliases")}
     con.close()
-    return list(foods.values()), aliases, portions, indb_aliases
+    return list(foods.values()), aliases, portions
 
 
-def from_indb(row):
-    """Give a Supabase indb_dishes row the same shape as a food.db row."""
-    return {"name": row["name"], "brand": None, "category": "DISH", "serving_g": None,
-            "piece_g": None, "kcal_100g": row["kcal_100g"], "protein_100g": row["protein_100g"],
-            "source": "INDB", "confidence": "low"}
-
-
-def exact(name, indb_foods=()):
+def exact(name):
     """The food with this name or alias, or None."""
-    name = name.strip().lower()
-    _, aliases, _, indb_aliases = _load()
-    if name in aliases:
-        return aliases[name]
-    target = indb_aliases.get(name, name).lower()
-    return next((f for f in indb_foods if f["name"].lower() == target), None)
+    return _load()[1].get(name.strip().lower())
 
 
 def _words(text):
@@ -47,13 +34,13 @@ def _same(a, b):
     return a == b or (min(len(a), len(b)) > 3 and SequenceMatcher(None, a, b).ratio() >= 0.85)
 
 
-def candidates(name, indb_foods=(), limit=15):
+def candidates(name, limit=15):
     """Foods sharing at least half the words in name, best first."""
     wanted = _words(name)
     if not wanted:
         return []
     found = []
-    for food in [*_load()[0], *indb_foods]:
+    for food in _load()[0]:
         words = _words(f"{food['brand'] or ''} {food['name']}")
         if "zero sugar" in food["name"].lower() and "zero" not in wanted:
             continue  # someone who says "coke" doesn't mean the zero-calorie one

@@ -1,7 +1,4 @@
-"""Try real entries through Sarvam and the databases: python check_sarvam.py
-
-Uses a few API calls. INDB is read from sources/indb if you have downloaded it.
-"""
+"""Try real entries through Sarvam and the databases: python check_sarvam.py  (uses a few API calls)"""
 import ai
 import food
 
@@ -21,26 +18,16 @@ ENTRIES = [
 ]
 
 
-def indb_foods():
-    try:
-        from scripts.load_indb import read_indb
-        return [food.from_indb(r) for r in read_indb() if not r["flagged"]]
-    except (ImportError, FileNotFoundError):
-        print("INDB file not found, so testing without it.")
-        return []
-
-
 def main():
-    indb = indb_foods()
     for text, price, units in ENTRIES:
         result = ai.parse(text)
         heard = [i["unit"] for i in result["items"]]
         ok = result["total_price_inr"] == price and units in (None, heard)
         print(f"\n{'ok   ' if ok else 'CHECK'} {text}  ->  Rs {result['total_price_inr']:g}, {heard}")
         for i in result["items"]:
-            match = food.exact(i["name"], indb)
+            match = food.exact(i["name"])
             if match is None:
-                options = food.candidates(i["name"], indb)
+                options = food.candidates(i["name"])
                 match = ai.choose({i["name"]: options})[i["name"]][0] if options else None
             grams = food.grams_for(match, i["quantity"], i["unit"]) if match else None
             row = food.log_row(i["name"], i["quantity"], i["unit"], match, grams)

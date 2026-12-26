@@ -1,8 +1,10 @@
-"""Build data/food.db from Katori, the packaged foods dataset, and our own aliases and weights.
+"""Build data/food.db from Katori, packaged foods, INDB, and our own aliases and weights.
 
 Get the sources once, from the project folder:
   git clone https://github.com/Vshivam01/indian-food-nutrition-dataset.git sources/katori
   git clone https://github.com/sarthakmeher/Indian-Packaged-Foods-Decision-Tree-Classification.git sources/packaged
+  git clone https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-.git sources/indb
+  pip install pandas openpyxl
 Then run: python scripts/build_food_db.py
 """
 import csv
@@ -10,9 +12,12 @@ import re
 import sqlite3
 from pathlib import Path
 
+import pandas as pd
+
 ROOT = Path(__file__).resolve().parent.parent
 KATORI = ROOT / "sources" / "katori" / "katori-indian-food-dataset.csv"
 PACKAGED_CSV = ROOT / "sources" / "packaged" / "packaged_foods_india-Ieivcg.csv"
+INDB = ROOT / "sources" / "indb" / "INDB.xlsx"
 DB = ROOT / "data" / "food.db"
 
 # Grams in ONE piece, where Katori's serving is several pieces.
@@ -60,19 +65,16 @@ ALIASES = {
     "theatre project cheddar popcorn": ["theatre project popcorn", "the theatre project popcorn"],
     "maggi 2-minute instant noodles": ["maggi", "maggi noodles", "maggie", "मैगी"],
     "parle-g original gluco biscuits": ["parle-g", "parle g", "parleg", "parle-g biscuit"],
+    "kidney bean curry (rajmah curry)": ["rajma", "rajma curry"],
+    "plain khitchdi (plain khichri/khichdi)": ["khichdi"],
+    "sweet lassi (meethi lassi)": ["lassi"],
+    "potato cauliflower (aloo gobhi)": ["aloo gobi"],
+    "potato curry (aloo ki sabzi)": ["aloo sabzi"],
+    "rice kheer (chawal ki kheer)": ["kheer"],
 }
 
-# Everyday names for INDB dishes. Only names are kept here; INDB's values stay in Supabase.
-INDB_ALIASES = {
-    "rajma": "Kidney bean curry (Rajmah curry)",
-    "rajma curry": "Kidney bean curry (Rajmah curry)",
-    "khichdi": "Plain khitchdi (Plain khichri/khichdi)",
-    "lassi": "Sweet Lassi (Meethi lassi)",
-    "aloo gobi": "Potato cauliflower (Aloo gobhi)",
-    "aloo sabzi": "Potato curry (Aloo ki sabzi)",
-    "kheer": "Rice kheer (Chawal ki kheer)",
-    "curd rice": "Curd rice (Dahi bhaat/Dahi chawal/ Perugu annam/Dadhojanam/Thayir saadam)",
-}
+# INDB values that look wrong when compared with other sources, so they are never used.
+BAD_INDB = {"Boiled egg (Ubla anda)", "Besan kadhi with pakodies"}
 
 
 def number(text):
@@ -105,6 +107,17 @@ def read_packaged():
                    round(protein * scale, 1), flagged)
 
 
+def read_indb():
+    """Yield (name, kcal, protein, flagged) per 100 g. INDB's unit_serving_* values are unreliable."""
+    for r in pd.read_excel(INDB).itertuples():
+        name = " ".join(r.food_name.split())
+        expected = 4 * r.carb_g + 4 * r.protein_g + 9 * r.fat_g
+        # Deep-fried recipes count all the frying oil, so over 60 g fat per 100 g is wrong.
+        flagged = (name in BAD_INDB or r.fat_g > 60
+                   or abs(r.energy_kcal - expected) > max(0.2 * r.energy_kcal, 20))
+        yield name, round(r.energy_kcal, 1), round(r.protein_g, 1), flagged
+
+
 def main():
     DB.parent.mkdir(exist_ok=True)
     DB.unlink(missing_ok=True)
@@ -114,11 +127,9 @@ def main():
             serving_g real, piece_g real, kcal_100g real, protein_100g real,
             source text, confidence text, flagged integer not null default 0);
         create table aliases (alias text primary key, food_id integer references foods(id));
-        create table indb_aliases (alias text primary key, food_name text);
         create table portions (food_word text, unit text, grams real, primary key (food_word, unit));
     """)
 
-    con.executemany("insert into indb_aliases values (?,?)", INDB_ALIASES.items())
     con.executemany("insert into portions values (?,?,?)", PORTIONS)
 
     def add(name, serving_g, piece_g, kcal, protein, source, confidence,
@@ -126,7 +137,7 @@ def main():
         cur = con.execute(
             "insert into foods (name, brand, category, serving_g, piece_g, kcal_100g, protein_100g,"
             " source, confidence, flagged) values (?,?,?,?,?,?,?,?,?,?)",
-            (name, brand, category, serving_g, piece_g, kcal, protein, source, confidence, flagged))
+            (name, brand, category, serving_g, piece_g, kcal, protein, source, confidence, int(flagged)))
         if not flagged:
             con.execute("insert or ignore into aliases values (?,?)", (name.lower(), cur.lastrowid))
 
@@ -146,6 +157,9 @@ def main():
         grams = PACK_GRAMS.get(name)
         add(name, grams, grams, kcal, protein, "Indian Packaged Foods 2026 (CC BY 4.0)", "medium",
             brand, category, flagged)
+
+    for name, kcal, protein, flagged in read_indb():
+        add(name, None, None, kcal, protein, "INDB", "low", flagged=flagged)
 
     for name, others in ALIASES.items():
         row = con.execute("select food_id from aliases where alias = ?", (name,)).fetchone()
