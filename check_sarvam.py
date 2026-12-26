@@ -25,6 +25,7 @@ ENTRIES = [
     ("2 eggs, toast and a glass of milk", 0, None),
     ("ek vada pav 20 rupaye", 20, None),
     ("दो केले और एक कटोरी दही", 0, None),
+    ("petrol 200", 200, []),
     ("fries 90 and a coke 40", 130, None),
 ]
 
@@ -40,9 +41,9 @@ def main():
             if match is None:
                 options = food.candidates(i["name"], i["brand"])
                 match = ai.choose({i["name"]: options})[i["name"]][0] if options else None
-            grams = food.grams_for(match, i["quantity"], i["unit"]) if match and i["quantity"] else None
+            grams = (i["quantity"] or 1) * food.unit_weight(match, i["unit"])[0]
             print(f"        {i['name']}, {i['quantity'] or 'amount not said'} {i['unit']} -> "
-                  f"{match['name'] if match else 'ask the user'}, {grams} g, "
+                  f"{match['name'] if match else 'ask the user'}, {grams:.0f} g, "
                   f"{food.nutrition(match, grams)['kcal']} kcal")
 
 

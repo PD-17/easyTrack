@@ -5,6 +5,7 @@ Get the sources once, from the project folder:
   git clone https://github.com/sarthakmeher/Indian-Packaged-Foods-Decision-Tree-Classification.git sources/packaged
   git clone https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-.git sources/indb
   git clone https://github.com/maxsu/USDA-SR28.git sources/usda
+  npm pack @ifct2017/compositions, then put its index.csv in sources/ifct
   pip install pandas openpyxl
 Then run: python scripts/build_food_db.py
 """
@@ -20,12 +21,18 @@ KATORI = ROOT / "sources" / "katori" / "katori-indian-food-dataset.csv"
 PACKAGED_CSV = ROOT / "sources" / "packaged" / "packaged_foods_india-Ieivcg.csv"
 INDB = ROOT / "sources" / "indb" / "INDB.xlsx"
 USDA = ROOT / "sources" / "usda"
+IFCT = ROOT / "sources" / "ifct" / "index.csv"
 DB = ROOT / "data" / "food.db"
 
-# Grams in ONE piece, where Katori's serving is several pieces.
-PIECE_GRAMS = {"Idli": 50, "Pani puri": 197 / 6, "Paneer tikka": 156 / 6, "Chicken tikka": 141 / 6}
+MACROS = ("kcal", "protein_g", "carbs_g", "fat_g")
+NUTRIENTS = (*MACROS, "sat_fat_g", "mono_fat_g", "poly_fat_g", "trans_fat_g", "sugar_g", "fibre_g",
+             "sodium_mg", "potassium_mg", "cholesterol_mg")
 
-# Our own rough weights for dishes with no trusted serving size (INDB). "" means any food.
+# Grams in ONE piece, where Katori's serving is a plate of several.
+PIECE_GRAMS = {"Pani puri": 197 / 6, "Paneer tikka": 156 / 6, "Chicken tikka": 141 / 6}
+
+# Our own rough weights, used as estimates when no source gives one. "" means any food, and
+# capitals are a packaged food category.
 # food word, unit, grams
 PORTIONS = [
     ("", "katori", 150), ("", "bowl", 200), ("", "plate", 250), ("", "serving", 150),
@@ -35,6 +42,11 @@ PORTIONS = [
     ("poori", "piece", 25), ("thepla", "piece", 40), ("cheela", "piece", 80),
     ("uttapam", "piece", 120), ("sandwich", "piece", 120), ("omelette", "piece", 100),
     ("egg", "piece", 50), ("burger", "piece", 180), ("biscuit", "piece", 10), ("cookie", "piece", 15),
+    ("", "piece", 50), ("", "pack", 50),
+    ("BISCUIT", "pack", 75), ("BISCUIT", "piece", 8), ("CAKE", "pack", 50), ("CHOCOLATE", "pack", 40),
+    ("DAIRY", "pack", 200), ("ICEREAMES", "pack", 90), ("INSTANT FOOD", "pack", 70),
+    ("JUICE", "pack", 200), ("SAUCE", "pack", 200), ("SAUCE", "serving", 15), ("SPREAD", "pack", 200),
+    ("SPREAD", "serving", 20), ("SWEETS", "pack", 200), ("SWEETS", "piece", 30), ("WAFFLE", "pack", 60),
 ]
 
 # The packaged dataset has no pack weights, so add them here once checked against a pack.
@@ -54,37 +66,36 @@ EXTRA_PACKAGED = [
 LOWEST_PRICE = 5
 
 # Everyday foods from USDA's Standard Reference 28 (public domain).
-# our name, USDA id, grams per serving, grams per piece (mostly USDA's own weights; None = general portions)
+# our name, USDA id, usual portion and its grams (mostly USDA's own weights; None = general portions)
 BASICS = [
-    ("Boiled egg", "01129", 50, 50),
+    ("Boiled egg", "01129", "piece", 50),
     ("Curd (dahi)", "01116", None, None),
-    ("Banana", "09040", 118, 118),
-    ("Apple", "09003", 182, 182),
-    ("Orange", "09200", 131, 131),
-    ("Mango", "09176", None, 200),  # our rough weight for an Indian mango
+    ("Banana", "09040", "piece", 118),
+    ("Apple", "09003", "piece", 182),
+    ("Orange", "09200", "piece", 131),
+    ("Mango", "09176", "piece", 200),  # our rough weight for an Indian mango
     ("Papaya", "09226", None, None),
     ("Watermelon", "09326", None, None),
-    ("French fries", "21138", 117, 117),
-    ("Potato chips", "19411", 28, None),
-    ("Bread", "18069", 25, 25),
-    ("Toast", "18070", 22, 22),
-    ("Pav", "18350", 44, 44),
-    ("Butter", "01001", 14.2, None),
-    ("Ghee", "01003", 12.8, None),
-    ("Cheese slice", "01253", 21, 21),
-    ("Oats porridge (with water)", "08121", 234, None),
+    ("French fries", "21138", "serving", 117),
+    ("Potato chips", "19411", "serving", 28),
+    ("Bread", "18069", "piece", 25),
+    ("Toast", "18070", "piece", 22),
+    ("Pav", "18350", "piece", 44),
+    ("Butter", "01001", "serving", 14.2),
+    ("Ghee", "01003", "serving", 12.8),
+    ("Cheese slice", "01253", "piece", 21),
+    ("Oats porridge (with water)", "08121", "bowl", 234),
     ("Cola", "14148", None, None),
-    ("Vanilla ice cream", "19095", 66, 66),
-    ("Milk chocolate", "19120", 44, None),
+    ("Vanilla ice cream", "19095", "serving", 66),
+    ("Milk chocolate", "19120", "serving", 44),
 ]
-USDA_NUTRIENTS = ("208", "203", "205", "204")  # kcal, protein, carbs, fat
+USDA_NUTRIENTS = {"208": "kcal", "203": "protein_g", "205": "carbs_g", "204": "fat_g", "606": "sat_fat_g",
+                  "645": "mono_fat_g", "646": "poly_fat_g", "605": "trans_fat_g", "269": "sugar_g",
+                  "291": "fibre_g", "307": "sodium_mg", "306": "potassium_mg", "601": "cholesterol_mg"}
 
 # Indian Food Composition Tables 2017 (National Institute of Nutrition).
-# name, kcal, protein, carbs, fat per 100 g
-IFCT = [
-    ("Paneer", 257.9, 18.9, 12.4, 14.8),  # L003
-    ("Milk", 72.9, 3.3, 4.9, 4.5),  # L002, whole cow's milk
-]
+# our name, IFCT code
+IFCT_FOODS = [("Paneer", "L003"), ("Milk", "L002")]  # whole cow's milk
 
 # One vada pav, in grams: our own rough recipe, worked out from USDA ingredients.
 VADA_PAV = {"18350": 44, "11367": 50, "16157": 12, "04582": 8}  # pav, potato, besan, oil soaked up
@@ -156,115 +167,158 @@ def number(text):
     return float(match.group(1).replace(",", ".")) if match else None
 
 
+def serving_unit(text):
+    """The unit in Katori's serving text: "1 katori (150 g)" -> katori, "1 medium roti (40 g)" -> piece."""
+    words = text.split("(")[0].lower().split()
+    return next((u for u in ("katori", "plate", "cup", "glass") if u in words), "piece")
+
+
+def checked(values):
+    """Drop detailed values that can't be right, such as more sugar than carbs. None means unknown."""
+    for part, whole in (("sat_fat_g", "fat_g"), ("mono_fat_g", "fat_g"), ("poly_fat_g", "fat_g"),
+                        ("trans_fat_g", "fat_g"), ("sugar_g", "carbs_g")):
+        if values.get(part) is not None and values[part] > values[whole] * 1.05 + 0.1:
+            values[part] = None
+    if (values.get("sodium_mg") or 0) > 10000:
+        values["sodium_mg"] = None
+    return {n: None if values.get(n) is None else round(values[n], 2) for n in NUTRIENTS}
+
+
+def adds_up(v):
+    """Do the calories roughly match the macros?"""
+    expected = 4 * v["carbs_g"] + 4 * v["protein_g"] + 9 * v["fat_g"]
+    return abs(v["kcal"] - expected) <= max(0.2 * v["kcal"], 20)
+
+
 def read_packaged():
-    """Yield (name, brand, category, kcal, protein, carbs, fat, price, flagged), nutrition per 100 g."""
+    """Yield (name, brand, category, price, values per 100 g, flagged)."""
+    columns = {"kcal": "Calories_kcal", "protein_g": "Proteins_g", "carbs_g": "Carbohydrates_g",
+               "fat_g": "Total_Fat_g", "sat_fat_g": "Saturated_Fat_g", "trans_fat_g": "Trans_Fat_g",
+               "sugar_g": "Sugar_g", "fibre_g": "Dietary_Fiber_g", "sodium_mg": "Sodium_mg",
+               "cholesterol_mg": "Cholesterol_mg"}
     seen = set()
     with open(PACKAGED_CSV, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f):
             name = " ".join(r["Item name"].replace("®", "").split())
-            values = [number(r[c]) for c in
-                      ("Serving_Size_g", "Calories_kcal", "Carbohydrates_g", "Proteins_g", "Total_Fat_g")]
-            if None in values or not values[0] or name.lower() in seen:
+            serving = number(r["Serving_Size_g"])
+            values = {n: number(r[c]) for n, c in columns.items()}
+            if not serving or None in (values[n] for n in MACROS) or name.lower() in seen:
                 continue
-            serving, kcal, carbs, protein, fat = values
-            macros = carbs + protein + fat
-            expected = 4 * carbs + 4 * protein + 9 * fat
-            scale = 100 / serving
-            flagged = (macros > serving * 1.05
-                       or abs(kcal - expected) > max(0.2 * kcal, 20 / scale)
-                       or kcal * scale > 900
-                       or (r["Category"] in DENSE and kcal * scale < 250))
+            values = {n: None if v is None else v * 100 / serving for n, v in values.items()}
+            flagged = (values["carbs_g"] + values["protein_g"] + values["fat_g"] > 105
+                       or not adds_up(values) or values["kcal"] > 900
+                       or (r["Category"] in DENSE and values["kcal"] < 250))
             if not flagged:
                 seen.add(name.lower())
             price = number(r["Price_INR"])
-            yield (name, r["Brand_Name"].strip(), r["Category"], round(kcal * scale, 1),
-                   round(protein * scale, 1), round(carbs * scale, 1), round(fat * scale, 1),
-                   price if price and price >= LOWEST_PRICE else None, flagged)
+            yield (name, r["Brand_Name"].strip(), r["Category"],
+                   price if price and price >= LOWEST_PRICE else None, checked(values), flagged)
 
 
 def read_indb():
-    """Yield (name, kcal, protein, carbs, fat, flagged) per 100 g. INDB's unit_serving_* values are unreliable."""
+    """Yield (name, values per 100 g, flagged). INDB's unit_serving_* values are unreliable."""
     for r in pd.read_excel(INDB).itertuples():
         name = " ".join(r.food_name.split())
-        expected = 4 * r.carb_g + 4 * r.protein_g + 9 * r.fat_g
+        values = {"kcal": r.energy_kcal, "protein_g": r.protein_g, "carbs_g": r.carb_g, "fat_g": r.fat_g,
+                  "sat_fat_g": r.sfa_mg / 1000, "mono_fat_g": r.mufa_mg / 1000,
+                  "poly_fat_g": r.pufa_mg / 1000, "fibre_g": r.fibre_g, "sodium_mg": r.sodium_mg,
+                  "potassium_mg": r.potassium_mg, "cholesterol_mg": r.cholesterol_mg}
         # Deep-fried recipes count all the frying oil, so over 60 g fat per 100 g is wrong.
-        flagged = (name in BAD_INDB or r.fat_g > 60
-                   or abs(r.energy_kcal - expected) > max(0.2 * r.energy_kcal, 20))
-        yield (name, round(r.energy_kcal, 1), round(r.protein_g, 1), round(r.carb_g, 1),
-               round(r.fat_g, 1), flagged)
+        yield name, checked(values), name in BAD_INDB or r.fat_g > 60 or not adds_up(values)
 
 
 def read_usda():
-    """{id: (kcal, protein, carbs, fat)} per 100 g."""
+    """{id: values per 100 g}"""
     found = {}
     with open(USDA / "NUT_DATA.txt", encoding="latin-1") as f:
         for line in f:
             food_id, nutrient, amount = line.replace("~", "").split("^")[:3]
             if nutrient in USDA_NUTRIENTS:
-                found.setdefault(food_id, {})[nutrient] = float(amount)
-    return {i: tuple(n.get(c, 0) for c in USDA_NUTRIENTS) for i, n in found.items()}
+                found.setdefault(food_id, dict.fromkeys(MACROS, 0))[USDA_NUTRIENTS[nutrient]] = float(amount)
+    return {i: checked(values) for i, values in found.items()}
+
+
+def read_ifct():
+    """{code: values per 100 g}. The file has energy in kJ and minerals in grams."""
+    found = {}
+    with open(IFCT, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            r = {column.split("; ")[-1]: number(value) for column, value in row.items()}
+            values = {"kcal": r["enerc"] / 4.184, "protein_g": r["protcnt"], "carbs_g": r["choavldf"],
+                      "fat_g": r["fatce"], "sat_fat_g": r["fasat"], "mono_fat_g": r["fams"],
+                      "poly_fat_g": r["fapu"], "sugar_g": r["fsugar"], "fibre_g": r["fibtg"],
+                      "sodium_mg": (r["na"] or 0) * 1000, "potassium_mg": (r["k"] or 0) * 1000}
+            found[row["Food Code; code"]] = checked(values)
+    return found
+
+
+def from_recipe(ingredients, cooked_grams, usda):
+    """Values per 100 g of a dish. A detail stays unknown if any ingredient lacks it."""
+    values = {}
+    for n in NUTRIENTS:
+        parts = [(usda[i][n], grams) for i, grams in ingredients.items()]
+        known = all(value is not None for value, _ in parts)
+        values[n] = sum(value * grams for value, grams in parts) / cooked_grams if known else None
+    return checked(values)
 
 
 def main():
     DB.parent.mkdir(exist_ok=True)
     DB.unlink(missing_ok=True)
     con = sqlite3.connect(DB)
-    con.executescript("""
+    # Nutrition columns are per 100 g. NULL means the source doesn't say.
+    con.executescript(f"""
         create table foods (id integer primary key, name text, brand text, category text,
-            serving_g real, piece_g real, kcal_100g real, protein_100g real,
-            carbs_100g real, fat_100g real, price_inr real,
+            serving_unit text, serving_g real, piece_g real, pack_g real, price_inr real,
+            {", ".join(f"{n} real" for n in NUTRIENTS)},
             source text, confidence text, flagged integer not null default 0);
         create table aliases (alias text primary key, food_id integer references foods(id));
         create table portions (food_word text, unit text, grams real, primary key (food_word, unit));
     """)
-
     con.executemany("insert into portions values (?,?,?)", PORTIONS)
 
-    def add(name, serving_g, piece_g, kcal, protein, carbs, fat, source, confidence,
-            brand=None, category="DISH", price=None, flagged=False):
-        cur = con.execute(
-            "insert into foods (name, brand, category, serving_g, piece_g, kcal_100g, protein_100g,"
-            " carbs_100g, fat_100g, price_inr, source, confidence, flagged)"
-            " values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (name, brand, category, serving_g, piece_g, kcal, protein, carbs, fat, price,
-             source, confidence, int(flagged)))
+    def add(name, values, source, confidence, flagged=False, category="DISH", **more):
+        row = {"name": name, "category": category, "source": source, "confidence": confidence,
+               "flagged": int(flagged), **values, **more}
+        cur = con.execute(f"insert into foods ({', '.join(row)}) values ({', '.join('?' * len(row))})",
+                          list(row.values()))
         if not flagged:
             con.execute("insert or ignore into aliases values (?,?)", (name.lower(), cur.lastrowid))
 
     with open(KATORI, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f):
-            if r["preparation"] != "home":  # restaurant versions come tomorrow
+            if r["preparation"] != "home":  # restaurant versions come later
                 continue
-            grams = float(r["serving_g"])
-            add(r["dish"], grams, PIECE_GRAMS.get(r["dish"], grams),
-                float(r["kcal_per_100g"]), float(r["protein_g_per_100g"]),
-                float(r["carbs_g_per_100g"]), float(r["fat_g_per_100g"]),
-                "Katori (CC BY 4.0)", r["confidence"])
+            unit, grams = serving_unit(r["serving"]), float(r["serving_g"])
+            if r["dish"] == "Idli":  # its serving is two idlis
+                grams = 50
+            add(r["dish"], {n: float(r[f"{n}_per_100g"]) for n in MACROS}, "Katori (CC BY 4.0)",
+                r["confidence"], serving_unit=unit, serving_g=grams,
+                piece_g=grams if unit == "piece" else PIECE_GRAMS.get(r["dish"]))
 
     for name, grams, kcal, protein, price in EXTRA_PACKAGED:
-        add(name, grams, grams, kcal, protein, None, None, "Product listing", "low",
-            category="SNACKS", price=price)
+        add(name, {"kcal": kcal, "protein_g": protein}, "Product listing", "low",
+            category="SNACKS", pack_g=grams, price_inr=price)
 
-    for name, brand, category, kcal, protein, carbs, fat, price, flagged in read_packaged():
-        grams = PACK_GRAMS.get(name)
-        add(name, grams, grams, kcal, protein, carbs, fat,
-            "Indian Packaged Foods 2026 (CC BY 4.0)", "medium", brand, category, price, flagged)
+    for name, brand, category, price, values, flagged in read_packaged():
+        add(name, values, "Indian Packaged Foods 2026 (CC BY 4.0)", "medium", flagged, category,
+            brand=brand, pack_g=PACK_GRAMS.get(name), price_inr=price)
 
-    for name, kcal, protein, carbs, fat, flagged in read_indb():
-        add(name, None, None, kcal, protein, carbs, fat, "INDB", "low", flagged=flagged)
+    for name, values, flagged in read_indb():
+        add(name, values, "INDB", "low", flagged)
 
-    usda = read_usda()
-    for name, food_id, serving, piece in BASICS:
-        add(name, serving, piece, *usda[food_id], "USDA SR28", "medium")
-    for name, *values in IFCT:
-        add(name, None, None, *values, "IFCT 2017", "high")
-    vada_pav = [sum(usda[i][n] * grams for i, grams in VADA_PAV.items()) / VADA_PAV_GRAMS for n in range(4)]
-    add("Vada pav", VADA_PAV_GRAMS, VADA_PAV_GRAMS, *(round(v, 1) for v in vada_pav),
-        "Our recipe, USDA ingredients", "low")
+    usda, ifct = read_usda(), read_ifct()
+    for name, food_id, unit, grams in BASICS:
+        add(name, usda[food_id], "USDA SR28", "medium", serving_unit=unit, serving_g=grams,
+            piece_g=grams if unit == "piece" else None)
+    for name, code in IFCT_FOODS:
+        add(name, ifct[code], "IFCT 2017", "high")
+    add("Vada pav", from_recipe(VADA_PAV, VADA_PAV_GRAMS, usda), "Our recipe, USDA ingredients", "low",
+        serving_unit="piece", serving_g=VADA_PAV_GRAMS, piece_g=VADA_PAV_GRAMS)
     for name, packaged in MOMOS:
-        values = con.execute("select kcal_100g, protein_100g, carbs_100g, fat_100g from foods"
-                             " where name = ?", (packaged,)).fetchone()
-        add(name, 6 * MOMO_GRAMS, MOMO_GRAMS, *values, "Packaged momos label", "low")
+        values = con.execute(f"select {', '.join(NUTRIENTS)} from foods where name = ?", (packaged,)).fetchone()
+        add(name, dict(zip(NUTRIENTS, values)), "Packaged momos label", "low",
+            serving_unit="plate", serving_g=6 * MOMO_GRAMS, piece_g=MOMO_GRAMS)
 
     for name, others in ALIASES.items():
         row = con.execute("select food_id from aliases where alias = ?", (name,)).fetchone()

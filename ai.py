@@ -50,6 +50,7 @@ PROMPT = """You turn a food diary entry, in any Indian language, into JSON. Entr
 - price_is_for: "one" if that price is for each piece ("each", "@", "ka ek"), otherwise "all".
 - total_price_inr: only a total they state for the whole entry, otherwise 0. If several foods come before a single price, that price is the total. Do not add anything up.
 Every number they say belongs somewhere: an amount, a price or the total.
+Only food and drink are items. For anything else, such as travel or shopping, give no items and put the price in total_price_inr.
 Never add a food that was not mentioned. Never estimate amounts, calories or prices."""
 
 
@@ -70,6 +71,7 @@ EXAMPLES = [
      [_example("puri", "", "3", 3, "piece"), _example("bhaji", "", "", 1, "serving")], 50),
     ("2 dosa 80 and a lassi 30",  # a price after each food
      [_example("dosa", "", "2", 2, "piece", 80), _example("lassi", "", "a", 1, "glass", 30)], 0),
+    ("auto 50 rs", [], 50),
     ("एक समोसा और दो चाय",
      [_example("samosa", "", "एक", 1, "piece"), _example("chai", "", "दो", 2, "cup")], 0),
 ]

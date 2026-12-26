@@ -10,8 +10,8 @@ In build order, most essential first. Tick items off as they are built, and move
 - [x] 4. Match packaged foods only when a specific brand or branded product is named, such as "Balaji" or "Maggi". Plain names such as "chips" or "cookies" never match a packaged food
 - [x] 5. Prices for packaged items in `food.db`, used when no price is given
 - [x] 6. Basics with no good match: egg, milk, banana, curd, vada pav, plain momos
-- [ ] 7. Log only money or only calories, when the user doesn't want to log the other one
-- [ ] 8. Fill in an estimated quantity and weight for every item instead of showing "?", marked as an estimate and easy to change
+- [x] 7. Log only money or only calories, when the user doesn't want to log the other one
+- [x] 8. Fill in an estimated quantity and weight for every item instead of showing "?", marked as an estimate and easy to change
 - [ ] 9. Live link, with entries saved somewhere that survives a restart
 - [ ] 10. Spoken replies: read back the entry and the day's totals (Bulbul v4 Flash)
 
@@ -24,8 +24,8 @@ In build order, most essential first. Tick items off as they are built, and move
 - [ ] 15. For "1 pack" of a packaged item, find the pack's weight on the internet when it isn't in `food.db`
 - [ ] 16. Follow-up questions in the user's language when a quantity or price is missing
 - [ ] 17. Quick-add list of commonly eaten items
-- [ ] 18. Food detail screen, opened by tapping a food: amount, a list of portions that suit that food with their weights (g, piece, katori, plate), meal (breakfast, lunch, dinner, snack), Delete and Save, a summary of calories, fat, carbs and protein, and a full nutrition table that updates with the portion
-- [ ] 19. Edit or delete a saved entry
+- [x] 18. Food detail screen, opened by tapping a food: amount, a list of portions that suit that food with their weights (g, piece, katori, plate), meal (breakfast, lunch, dinner, snack), Delete and Save, a summary of calories, fat, carbs and protein, and a full nutrition table that updates with the portion
+- [x] 19. Edit or delete a saved entry
 
 ## 3. Nice to have: if there is time before 29 Dec
 
