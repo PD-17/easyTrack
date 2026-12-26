@@ -12,6 +12,18 @@ Tick items off as they are built. Add your own ideas under any heading.
 - [ ] Layout that works well on a phone
 - [ ] Live link, with entries saved somewhere that survives a restart
 
+## Check and fix an entry before saving (added by 3P, 26 Dec)
+
+- [ ] Change any detail before saving: calories, macros, price, quantity, name
+- [ ] Ask for the quantity when it wasn't mentioned, instead of assuming 1
+- [ ] Quick-add list of commonly eaten items
+
+## Prices (added by 3P, 26 Dec)
+
+- [ ] Prices for packaged items in `food.db`
+- [ ] When no price is given for a fixed-price item, such as a packet: look in `food.db` first, then search the internet
+- [ ] When no price is given and it can't be known, such as street food or a restaurant dish: ask the user
+
 ## Better food data
 
 - [ ] Basics with no good match: egg, milk, banana, curd, vada pav *
@@ -36,4 +48,4 @@ Tick items off as they are built. Add your own ideas under any heading.
 - [ ] Native mobile app
 - [ ] Daily calorie goal and budget *
 
-\* Suggested by Claude. Everything else comes from the project brief.
+\* Suggested by Claude. Unmarked items come from the project brief or from 3P.
