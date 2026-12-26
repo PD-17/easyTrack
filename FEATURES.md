@@ -1,51 +1,43 @@
 # Future features
 
-Tick items off as they are built. Add your own ideas under any heading.
+In build order, most essential first. Tick items off as they are built, and move them if priorities change.
 
-## Before submission (29 Dec)
+## 1. Essential: the app isn't reliable or ready to show without these
 
-- [ ] Spoken replies: read back the entry and the day's totals (Bulbul v4 Flash)
-- [ ] Confirm an entry by saying yes or no
-- [ ] Follow-up questions in the user's language when a quantity or price is missing
-- [ ] Dashboard: past days and charts for calories and spending
-- [ ] Insights that join both logs, such as protein per rupee
-- [ ] Layout that works well on a phone
-- [ ] Live link, with entries saved somewhere that survives a restart
+- [ ] 1. Change any detail before saving: calories, macros, price, quantity, name
+- [ ] 2. Ask for the quantity when it wasn't mentioned, instead of assuming 1
+- [ ] 3. When no price is given and it can't be known, such as street food or a restaurant dish: ask the user
+- [ ] 4. Prices for packaged items in `food.db`, used when no price is given
+- [ ] 5. Basics with no good match: egg, milk, banana, curd, vada pav
+- [ ] 6. Live link, with entries saved somewhere that survives a restart
+- [ ] 7. Spoken replies: read back the entry and the day's totals (Bulbul v4 Flash)
 
-## Check and fix an entry before saving (added by 3P, 26 Dec)
+## 2. Important: makes the demo strong
 
-- [ ] Change any detail before saving: calories, macros, price, quantity, name
-- [ ] Ask for the quantity when it wasn't mentioned, instead of assuming 1
-- [ ] Quick-add list of commonly eaten items
+- [ ] 8. Layout that works well on a phone
+- [ ] 9. Dashboard: past days and charts for calories and spending
+- [ ] 10. Insights that join both logs, such as protein per rupee
+- [ ] 11. Pack weights for about 50 popular snacks
+- [ ] 12. Follow-up questions in the user's language when a quantity or price is missing
+- [ ] 13. Quick-add list of commonly eaten items
+- [ ] 14. Edit or delete a saved entry
 
-## Prices (added by 3P, 26 Dec)
+## 3. Nice to have: if there is time before 29 Dec
 
-- [ ] Prices for packaged items in `food.db`
-- [ ] When no price is given for a fixed-price item, such as a packet: look in `food.db` first, then search the internet
-- [ ] When no price is given and it can't be known, such as street food or a restaurant dish: ask the user
+- [ ] 15. Remember the price and portion from past entries
+- [ ] 16. More regional dish names
+- [ ] 17. Confirm an entry by saying yes or no
+- [ ] 18. Search the internet for the price of a fixed-price item that isn't in `food.db`
+- [ ] 19. Web search for unknown foods, shown as an estimated range
+- [ ] 20. The 12 languages with voice input and text replies: Assamese, Urdu, Nepali, Konkani, Kashmiri, Sindhi, Sanskrit, Santali, Manipuri, Bodo, Maithili, Dogri
+- [ ] 21. Photo of a nutrition label (Sarvam Document AI)
+- [ ] 22. Restaurant and dhaba versions of dishes (already in the Katori data)
 
-## Better food data
+## 4. Optional: after the hackathon
 
-- [ ] Basics with no good match: egg, milk, banana, curd, vada pav *
-- [ ] Pack weights for about 50 popular snacks
-- [ ] More regional dish names
-- [ ] Restaurant and dhaba versions of dishes (already in the Katori data)
-- [ ] Web search for unknown foods, shown as an estimated range
-- [ ] Open Food Facts, for more packaged foods and barcodes
-
-## More ways to add an entry
-
-- [ ] The 12 languages with voice input and text replies: Assamese, Urdu, Nepali, Konkani, Kashmiri, Sindhi, Sanskrit, Santali, Manipuri, Bodo, Maithili, Dogri
-- [ ] Photo of a nutrition label (Sarvam Document AI)
-- [ ] Remember the price and portion from past entries
-- [ ] Edit or delete a saved entry *
-
-## Later
-
-- [ ] Logins
-- [ ] Bill scanning
-- [ ] Hands-free voice mode
-- [ ] Native mobile app
-- [ ] Daily calorie goal and budget *
-
-\* Suggested by Claude. Unmarked items come from the project brief or from 3P.
+- [ ] 23. Open Food Facts, for more packaged foods and barcodes
+- [ ] 24. Daily calorie goal and budget
+- [ ] 25. Logins
+- [ ] 26. Bill scanning
+- [ ] 27. Hands-free voice mode
+- [ ] 28. Native mobile app
