@@ -42,7 +42,7 @@ PIECE_GRAMS = {"Pani puri": 197 / 6, "Paneer tikka": 156 / 6, "Chicken tikka": 1
 PORTIONS = [
     ("", "katori", 150), ("", "bowl", 200), ("", "plate", 250), ("", "serving", 150),
     ("", "cup", 150), ("", "glass", 250),
-    ("cola", "cup", 250), ("soda", "cup", 250), ("vada", "piece", 50), ("ladoo", "piece", 30), ("burfi", "piece", 30), ("kachori", "piece", 50),
+    ("fries", "pack", 117), ("cola", "cup", 250), ("soda", "cup", 250), ("vada", "piece", 50), ("ladoo", "piece", 30), ("burfi", "piece", 30), ("kachori", "piece", 50),
     ("dhokla", "piece", 40), ("cutlet", "piece", 60), ("tikki", "piece", 60), ("kebab", "piece", 40),
     ("poori", "piece", 25), ("thepla", "piece", 40), ("cheela", "piece", 80),
     ("uttapam", "piece", 120), ("sandwich", "piece", 120), ("omelette", "piece", 100),
