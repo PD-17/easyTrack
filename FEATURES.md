@@ -24,24 +24,25 @@ In build order, most essential first. Tick items off as they are built, and move
 - [ ] 15. For "1 pack" of a packaged item, find the pack's weight on the internet when it isn't in `food.db`
 - [ ] 16. Follow-up questions in the user's language when a quantity or price is missing
 - [ ] 17. Quick-add list of commonly eaten items
-- [ ] 18. Edit or delete a saved entry
+- [ ] 18. Food detail screen, opened by tapping a food: amount, a list of portions that suit that food with their weights (g, piece, katori, plate), meal (breakfast, lunch, dinner, snack), Delete and Save, a summary of calories, fat, carbs and protein, and a full nutrition table that updates with the portion
+- [ ] 19. Edit or delete a saved entry
 
 ## 3. Nice to have: if there is time before 29 Dec
 
-- [ ] 19. Remember the price and portion from past entries
-- [ ] 20. More regional dish names
-- [ ] 21. Confirm an entry by saying yes or no
-- [ ] 22. Search the internet for the price of a fixed-price item that isn't in `food.db`
-- [ ] 23. Web search for unknown foods, shown as an estimated range
-- [ ] 24. The 12 languages with voice input and text replies: Assamese, Urdu, Nepali, Konkani, Kashmiri, Sindhi, Sanskrit, Santali, Manipuri, Bodo, Maithili, Dogri
-- [ ] 25. Photo of a nutrition label (Sarvam Document AI)
-- [ ] 26. Restaurant and dhaba versions of dishes (already in the Katori data)
+- [ ] 20. Remember the price and portion from past entries
+- [ ] 21. More regional dish names
+- [ ] 22. Confirm an entry by saying yes or no
+- [ ] 23. Search the internet for the price of a fixed-price item that isn't in `food.db`
+- [ ] 24. Web search for unknown foods, shown as an estimated range
+- [ ] 25. The 12 languages with voice input and text replies: Assamese, Urdu, Nepali, Konkani, Kashmiri, Sindhi, Sanskrit, Santali, Manipuri, Bodo, Maithili, Dogri
+- [ ] 26. Photo of a nutrition label (Sarvam Document AI)
+- [ ] 27. Restaurant and dhaba versions of dishes (already in the Katori data)
 
 ## 4. Optional: after the hackathon
 
-- [ ] 27. Open Food Facts, for more packaged foods and barcodes
-- [ ] 28. Daily calorie goal and budget
-- [ ] 29. Logins
-- [ ] 30. Bill scanning
-- [ ] 31. Hands-free voice mode
-- [ ] 32. Native mobile app
+- [ ] 28. Open Food Facts, for more packaged foods and barcodes
+- [ ] 29. Daily calorie goal and budget
+- [ ] 30. Logins
+- [ ] 31. Bill scanning
+- [ ] 32. Hands-free voice mode
+- [ ] 33. Native mobile app
