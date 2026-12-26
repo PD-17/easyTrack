@@ -19,8 +19,20 @@ create table entry_items (
   confidence text
 );
 
+-- Private copy of INDB, values per 100 g. Filled by scripts/load_indb.py.
+create table indb_dishes (
+  food_code text primary key,
+  name text not null,
+  kcal_100g numeric not null,
+  protein_100g numeric not null,
+  carbs_100g numeric not null,
+  fat_100g numeric not null,
+  flagged boolean not null default false
+);
+
 alter table entries enable row level security;
 alter table entry_items enable row level security;
+alter table indb_dishes enable row level security;
 
 -- One function call = one transaction, so both logs save or neither does.
 create function save_entry(p_visitor uuid, p_text text, p_total numeric, p_items jsonb)
@@ -40,8 +52,8 @@ begin
 end $$;
 
 -- Only the server-side secret key may touch these.
-revoke all on entries, entry_items from anon, authenticated;
+revoke all on entries, entry_items, indb_dishes from anon, authenticated;
 revoke execute on function save_entry from public, anon, authenticated;
 grant usage on schema public to service_role;
-grant select, insert, update, delete on entries, entry_items to service_role;
+grant select, insert, update, delete on entries, entry_items, indb_dishes to service_role;
 grant execute on function save_entry to service_role;

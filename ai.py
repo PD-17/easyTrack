@@ -58,12 +58,44 @@ def transcribe(audio_bytes, language):
     return result.transcript
 
 
+SURE = 0.6  # below this, the app asks instead of picking a food by itself
+
+
 def total_price(data):
     """The stated total, or the item prices added up. 0 means no price was stated."""
     if data["total_price_inr"] > 0:
         return data["total_price_inr"]
     return sum(max(0, i["price_inr"]) * (i["quantity"] if i["price_is_for"] == "one" else 1)
                for i in data["items"])
+
+
+def choose(questions):
+    """questions: {name: [food, ...]}. Returns {name: (match or None, foods most likely first)}.
+
+    Sarvam Prism gives every option a probability, so unsure matches can go to the user.
+    """
+    asked = {}
+    for n, (name, foods) in enumerate(questions.items()):
+        criteria = {str(i): f["name"] + (f" (packaged, brand {f['brand']})" if f["brand"] else "")
+                    for i, f in enumerate(foods, 1)}
+        criteria["0"] = "None of the other options is the same food as what they ate"
+        asked[str(n)] = {
+            "type": "choice", "criteria": criteria,
+            "instructions": f'Someone in India says they ate "{name}". Which food database entry is '
+                            "that same food? Spelling and language may differ. Sharing only a word "
+                            "is not enough: milk is not milk cake."}
+    answers = client().decisions.create(
+        model="sarvam-prism", questions=asked,
+        state="Matching foods from an Indian food diary to database entries.").answers
+
+    results = {}
+    for n, (name, foods) in enumerate(questions.items()):
+        answer = answers[str(n)]
+        chance = answer.probabilities
+        order = sorted(range(1, len(foods) + 1), key=lambda i: -chance[str(i)])
+        sure = answer.choice != "0" and chance[answer.choice] >= SURE
+        results[name] = (foods[int(answer.choice) - 1] if sure else None, [foods[i - 1] for i in order])
+    return results
 
 
 def parse(text):

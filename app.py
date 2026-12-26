@@ -22,6 +22,44 @@ def db():
     return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_indb():
+    """INDB lives only in Supabase. Supabase returns at most 1,000 rows a time."""
+    rows = []
+    while True:
+        page = (db().table("indb_dishes").select("name, kcal_100g, protein_100g")
+                .eq("flagged", False).order("food_code")
+                .range(len(rows), len(rows) + 999).execute().data)
+        rows += page
+        if len(page) < 1000:
+            break
+    return [food.from_indb(r) for r in rows]
+
+
+def indb_foods():
+    try:
+        return load_indb()
+    except Exception as error:  # the other databases still work
+        print("INDB not available:", repr(error))
+        return []
+
+
+def find_foods(names):
+    """Exact names first, then a search of every database, with Sarvam picking the match."""
+    indb = indb_foods()
+    found, unsure = {}, {}
+    for name in names:
+        found[name] = {"food": food.exact(name, indb), "options": []}
+        if found[name]["food"] is None:
+            options = food.candidates(name, indb)
+            if options:
+                unsure[name] = options
+    if unsure:
+        for name, (match, options) in ai.choose(unsure).items():
+            found[name] = {"food": match, "options": options}
+    return found
+
+
 def visitor_id():
     """A random ID kept in the page address, so a refresh keeps your entries."""
     try:
@@ -34,6 +72,7 @@ def visitor_id():
 def make_draft(text):
     try:
         parsed = ai.parse(text)
+        foods = find_foods([i["name"] for i in parsed["items"]])
     except Exception as error:
         print("parse failed:", repr(error))
         st.error("Couldn't read that entry. Please try again.")
@@ -45,7 +84,7 @@ def make_draft(text):
         "id": str(uuid.uuid4()),
         "text": text,
         "price": float(parsed["total_price_inr"]),
-        "items": [food.look_up(i["name"], i["quantity"], i["unit"]) for i in parsed["items"]]}
+        "items": [{**i, **foods[i["name"]]} for i in parsed["items"]]}
 
 
 visitor = visitor_id()
@@ -79,14 +118,31 @@ draft = st.session_state.get("draft")
 if draft:
     st.subheader("Check before saving")
     st.caption(f"I understood: {draft['text']}")
-    for item in draft["items"]:
-        amount = f"{item['quantity']:g} {item['unit']}"
-        if item["kcal"] is None:
-            st.warning(f"{item['name']} ({amount}): not in the food database yet, "
+    log_rows = []
+    for n, item in enumerate(draft["items"]):
+        match, unit, quantity = item["food"], item["unit"], item["quantity"]
+        amount = f"{quantity:g} {unit}"
+        if item["options"]:  # not an exact name, so let the user correct the match
+            choices = [None, *item["options"]]
+            match = st.selectbox(
+                f"Which food is \"{item['name']}\"?", choices,
+                index=choices.index(match), key=f"match-{draft['id']}-{n}",
+                format_func=lambda f: f"{f['name']} ({f['source']})" if f else "None of these")
+        grams = food.grams_for(match, quantity, unit) if match else None
+        if match and grams is None:
+            each = st.number_input(f"{match['name']}: grams in one {unit}? (check the pack)",
+                                   min_value=0.0, step=5.0, key=f"grams-{draft['id']}-{n}")
+            grams = quantity * each or None
+        row = food.log_row(item["name"], quantity, unit, match, grams)
+        log_rows.append(row)
+        if match is None:
+            st.warning(f"{row['name']} ({amount}): no match yet, "
                        "so it saves without calories.")
+        elif row["kcal"] is None:
+            st.warning(f"{row['name']} ({amount}): add the weight above to count its calories.")
         else:
-            st.write(f"**{item['name']}** ({amount}): about {item['kcal']} kcal. "
-                     f"Source: {item['source']}, {item['confidence']} confidence")
+            st.write(f"**{row['name']}** ({amount}, {row['grams']:g} g): about {row['kcal']} kcal. "
+                     f"Source: {row['source']}, {row['confidence']} confidence")
     price = st.number_input("Total paid (₹)", min_value=0.0, step=5.0,
                             value=draft["price"], key=f"price-{draft['id']}")
     if price == 0:
@@ -95,7 +151,7 @@ if draft:
     if save.button("Save", type="primary", width="stretch"):
         try:
             db().rpc("save_entry", {"p_visitor": visitor, "p_text": draft["text"],
-                                    "p_total": price, "p_items": draft["items"]}).execute()
+                                    "p_total": price, "p_items": log_rows}).execute()
         except Exception as error:
             print("save failed:", repr(error))
             st.error("Couldn't save. Your entry is still here, so try again.")
@@ -128,4 +184,6 @@ calorie_log.dataframe([{"Food": i["name"], "Quantity": f"{i['quantity']:g} {i['u
                       hide_index=True)
 expense_log.dataframe([{"Entry": e["raw_text"], "₹": e["total_price_inr"]} for e in entries],
                       hide_index=True)
-st.caption("Nutrition values are estimates. Dish data: [Katori](https://getkatori.com/data), CC BY 4.0.")
+st.caption("Nutrition values are estimates. Data: [Katori](https://getkatori.com/data) "
+           "and [Indian Packaged Foods](https://data.mendeley.com/datasets/rhswn9z9xr/1), both CC BY 4.0, "
+           "and [INDB](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-).")

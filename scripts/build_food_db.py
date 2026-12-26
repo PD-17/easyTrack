@@ -1,19 +1,43 @@
-"""Build data/food.db from the Katori CSV plus our own aliases and extras.
-Run from the project folder: python scripts/build_food_db.py
+"""Build data/food.db from Katori, the packaged foods dataset, and our own aliases and weights.
+
+Get the sources once, from the project folder:
+  git clone https://github.com/Vshivam01/indian-food-nutrition-dataset.git sources/katori
+  git clone https://github.com/sarthakmeher/Indian-Packaged-Foods-Decision-Tree-Classification.git sources/packaged
+Then run: python scripts/build_food_db.py
 """
 import csv
+import re
 import sqlite3
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KATORI = ROOT / "sources" / "indian-food-nutrition-dataset" / "katori-indian-food-dataset.csv"
+KATORI = ROOT / "sources" / "katori" / "katori-indian-food-dataset.csv"
+PACKAGED_CSV = ROOT / "sources" / "packaged" / "packaged_foods_india-Ieivcg.csv"
 DB = ROOT / "data" / "food.db"
 
 # Grams in ONE piece, where Katori's serving is several pieces.
 PIECE_GRAMS = {"Idli": 50, "Pani puri": 197 / 6, "Paneer tikka": 156 / 6, "Chicken tikka": 141 / 6}
 
+# Our own rough weights for dishes with no trusted serving size (INDB). "" means any food.
+# food word, unit, grams
+PORTIONS = [
+    ("", "katori", 150), ("", "bowl", 200), ("", "plate", 250), ("", "serving", 150),
+    ("", "cup", 150), ("", "glass", 250),
+    ("vada", "piece", 50), ("ladoo", "piece", 30), ("burfi", "piece", 30), ("kachori", "piece", 50),
+    ("dhokla", "piece", 40), ("cutlet", "piece", 60), ("tikki", "piece", 60), ("kebab", "piece", 40),
+    ("poori", "piece", 25), ("thepla", "piece", 40), ("cheela", "piece", 80),
+    ("uttapam", "piece", 120), ("sandwich", "piece", 120), ("omelette", "piece", 100),
+    ("egg", "piece", 50), ("burger", "piece", 180), ("biscuit", "piece", 10), ("cookie", "piece", 15),
+]
+
+# The packaged dataset has no pack weights, so add them here once checked against a pack.
+PACK_GRAMS = {"MAGGI 2-Minute Instant Noodles": 70}
+
+# Snack categories where under 250 kcal per 100 g means the row is really per serving.
+DENSE = {"BISCUIT", "CHOCOLATE", "SNACKS", "WAFER"}
+
 # name, grams per piece/pack, kcal per 100 g, protein per 100 g (None = unknown)
-PACKAGED = [
+EXTRA_PACKAGED = [
     ("Balaji Masala Masti", 30, 539, 7.4),
     ("Balaji Tomato Twist", 35, 556, None),
     ("Theatre Project Cheddar Popcorn", 60, 490.3, None),
@@ -34,7 +58,51 @@ ALIASES = {
     "balaji masala masti": ["masala masti", "balaji wafers", "balaji chips"],
     "balaji tomato twist": ["tomato twist"],
     "theatre project cheddar popcorn": ["theatre project popcorn", "the theatre project popcorn"],
+    "maggi 2-minute instant noodles": ["maggi", "maggi noodles", "maggie", "मैगी"],
+    "parle-g original gluco biscuits": ["parle-g", "parle g", "parleg", "parle-g biscuit"],
 }
+
+# Everyday names for INDB dishes. Only names are kept here; INDB's values stay in Supabase.
+INDB_ALIASES = {
+    "rajma": "Kidney bean curry (Rajmah curry)",
+    "rajma curry": "Kidney bean curry (Rajmah curry)",
+    "khichdi": "Plain khitchdi (Plain khichri/khichdi)",
+    "lassi": "Sweet Lassi (Meethi lassi)",
+    "aloo gobi": "Potato cauliflower (Aloo gobhi)",
+    "aloo sabzi": "Potato curry (Aloo ki sabzi)",
+    "kheer": "Rice kheer (Chawal ki kheer)",
+    "curd rice": "Curd rice (Dahi bhaat/Dahi chawal/ Perugu annam/Dadhojanam/Thayir saadam)",
+}
+
+
+def number(text):
+    """'7,65' -> 7.65, '<0.5' -> 0.5, '' or junk -> None"""
+    match = re.fullmatch(r"<?(\d+(?:[.,]\d+)?)", (text or "").strip())
+    return float(match.group(1).replace(",", ".")) if match else None
+
+
+def read_packaged():
+    """Yield (name, brand, category, kcal, protein, flagged) with values per 100 g."""
+    seen = set()
+    with open(PACKAGED_CSV, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            name = " ".join(r["Item name"].replace("®", "").split())
+            values = [number(r[c]) for c in
+                      ("Serving_Size_g", "Calories_kcal", "Carbohydrates_g", "Proteins_g", "Total_Fat_g")]
+            if None in values or not values[0] or name.lower() in seen:
+                continue
+            serving, kcal, carbs, protein, fat = values
+            macros = carbs + protein + fat
+            expected = 4 * carbs + 4 * protein + 9 * fat
+            scale = 100 / serving
+            flagged = (macros > serving * 1.05
+                       or abs(kcal - expected) > max(0.2 * kcal, 20 / scale)
+                       or kcal * scale > 900
+                       or (r["Category"] in DENSE and kcal * scale < 250))
+            if not flagged:
+                seen.add(name.lower())
+            yield (name, r["Brand_Name"].strip(), r["Category"], round(kcal * scale, 1),
+                   round(protein * scale, 1), flagged)
 
 
 def main():
@@ -42,40 +110,53 @@ def main():
     DB.unlink(missing_ok=True)
     con = sqlite3.connect(DB)
     con.executescript("""
-        create table foods (id integer primary key, name text unique, serving text,
+        create table foods (id integer primary key, name text, brand text, category text,
             serving_g real, piece_g real, kcal_100g real, protein_100g real,
-            source text, confidence text);
+            source text, confidence text, flagged integer not null default 0);
         create table aliases (alias text primary key, food_id integer references foods(id));
+        create table indb_aliases (alias text primary key, food_name text);
+        create table portions (food_word text, unit text, grams real, primary key (food_word, unit));
     """)
 
-    def add(name, serving, serving_g, piece_g, kcal, protein, source, confidence):
+    con.executemany("insert into indb_aliases values (?,?)", INDB_ALIASES.items())
+    con.executemany("insert into portions values (?,?,?)", PORTIONS)
+
+    def add(name, serving_g, piece_g, kcal, protein, source, confidence,
+            brand=None, category="DISH", flagged=False):
         cur = con.execute(
-            "insert into foods (name, serving, serving_g, piece_g, kcal_100g, protein_100g,"
-            " source, confidence) values (?,?,?,?,?,?,?,?)",
-            (name, serving, serving_g, piece_g, kcal, protein, source, confidence))
-        con.execute("insert into aliases values (?,?)", (name.lower(), cur.lastrowid))
+            "insert into foods (name, brand, category, serving_g, piece_g, kcal_100g, protein_100g,"
+            " source, confidence, flagged) values (?,?,?,?,?,?,?,?,?,?)",
+            (name, brand, category, serving_g, piece_g, kcal, protein, source, confidence, flagged))
+        if not flagged:
+            con.execute("insert or ignore into aliases values (?,?)", (name.lower(), cur.lastrowid))
 
     with open(KATORI, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f):
             if r["preparation"] != "home":  # restaurant versions come tomorrow
                 continue
             grams = float(r["serving_g"])
-            add(r["dish"], r["serving"], grams, PIECE_GRAMS.get(r["dish"], grams),
+            add(r["dish"], grams, PIECE_GRAMS.get(r["dish"], grams),
                 float(r["kcal_per_100g"]), float(r["protein_g_per_100g"]),
                 "Katori (CC BY 4.0)", r["confidence"])
 
-    for name, grams, kcal, protein in PACKAGED:
-        add(name, f"1 pack ({grams} g)", grams, grams, kcal, protein, "Product listing", "low")
+    for name, grams, kcal, protein in EXTRA_PACKAGED:
+        add(name, grams, grams, kcal, protein, "Product listing", "low", category="SNACKS")
+
+    for name, brand, category, kcal, protein, flagged in read_packaged():
+        grams = PACK_GRAMS.get(name)
+        add(name, grams, grams, kcal, protein, "Indian Packaged Foods 2026 (CC BY 4.0)", "medium",
+            brand, category, flagged)
 
     for name, others in ALIASES.items():
         row = con.execute("select food_id from aliases where alias = ?", (name,)).fetchone()
         if row is None:
             raise SystemExit(f"Alias target not in database: {name}")
-        con.executemany("insert into aliases values (?,?)", [(a, row[0]) for a in others])
+        con.executemany("insert or replace into aliases values (?,?)", [(a, row[0]) for a in others])
 
     con.commit()
-    print(con.execute("select count(*) from foods").fetchone()[0], "foods,",
-          con.execute("select count(*) from aliases").fetchone()[0], "names")
+    for source, total, flagged in con.execute(
+            "select source, count(*), sum(flagged) from foods group by source"):
+        print(f"{source}: {total} foods, {flagged} flagged and not used")
 
 
 if __name__ == "__main__":
