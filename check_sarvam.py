@@ -15,6 +15,12 @@ ENTRIES = [
     ("1 plate chicken momos 80 rupees", 80, ["plate"]),
     ("ek coke 40 rupaye", 40, None),
     ("one plate sushi 300 rupees", 300, ["plate"]),
+    ("do dabeli aur ek glass chaas, 60 rupaye", 60, ["piece", "glass"]),
+    ("ek katori undhiyu aur do puri", 0, ["katori", "piece"]),
+    ("chicken shawarma 120 aur ek Frooti 10", 130, None),
+    ("1 pack Lays Magic Masala 20 rs", 20, ["pack"]),
+    ("ek Dairy Milk 20 rupaye", 20, None),
+    ("fafda jalebi 80", 80, None),
     # typed quickly
     ("alfredo pasta with french fries around 100g", 0, None),
     ("200g paneer 90 rs", 90, ["gram"]),
@@ -37,7 +43,7 @@ def main():
         ok = result["total_price_inr"] == price and units in (None, heard)
         print(f"\n{'ok   ' if ok else 'CHECK'} {text}  ->  Rs {result['total_price_inr']:g}, {heard}")
         for i in result["items"]:
-            match = food.exact(i["name"], i["brand"])
+            match = food.exact(i["name"], i["brand"]) or food.packet(i["name"], i["brand"])
             if match is None:
                 options = food.candidates(i["name"], i["brand"])
                 match = ai.choose({i["name"]: options})[i["name"]][0] if options else None

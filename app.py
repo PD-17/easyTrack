@@ -51,7 +51,7 @@ def find_foods(items):
     """Add "food" (the match or None) and "options" (likely foods) to every item."""
     unsure = {}
     for item in items:
-        item["food"] = food.exact(item["name"], item["brand"])
+        item["food"] = food.exact(item["name"], item["brand"]) or food.packet(item["name"], item["brand"])
         item["options"] = food.candidates(item["name"], item["brand"])
         if item["food"] is None and item["options"]:
             unsure[item["name"]] = item["options"]
@@ -682,4 +682,5 @@ show_today()
 st.caption("Nutrition values are estimates. Data: [Katori](https://getkatori.com/data) "
            "and [Indian Packaged Foods](https://data.mendeley.com/datasets/rhswn9z9xr/1), both CC BY 4.0, "
            "[INDB](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-), "
-           "[USDA](https://fdc.nal.usda.gov) and [IFCT 2017](https://www.nin.res.in).")
+           "[USDA](https://fdc.nal.usda.gov), [IFCT 2017](https://www.nin.res.in) "
+           "and [Open Food Facts](https://world.openfoodfacts.org) (ODbL).")

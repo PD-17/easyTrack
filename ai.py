@@ -147,6 +147,14 @@ def _tidy(item):
     return item
 
 
+def _missed_price(item, text):
+    """The model sometimes skips a price that follows its food: "fries 90 and a coke 40"."""
+    said = re.escape(item["name"])
+    price = re.search(rf"(?<!\w){said}\s*(?:for|rs\.?|₹|@|-)?\s*(\d+(?:\.\d+)?)(?:\s*(?:rs|rupees|rupaye|rupay|₹)\b\.?|\s*/-)?"
+                      r"(?=\s*(?:$|,|\+|&|(?:and|aur|or|plus|ne|और)\s))", text, re.I)
+    return float(price[1]) if price and float(price[1]) >= 5 else 0
+
+
 def _ask(text):
     messages = [{"role": "system", "content": PROMPT}]
     for said, items, total in EXAMPLES:
@@ -170,5 +178,14 @@ def parse(text):
     except json.JSONDecodeError:  # now and then the model never finishes its JSON
         data = _ask(text)
     data["items"] = [_tidy(i) for i in data["items"] if i["name"].strip()]
+    if any(i["price_inr"] for i in data["items"]):  # only when prices are given food by food
+        numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
+        for item in data["items"]:
+            missed = 0 if item["price_inr"] else _missed_price(item, text)
+            used = sum(i["price_inr"] == missed for i in data["items"])
+            if missed and numbers.count(missed) > used:  # "fafda jalebi 80" has one price, not two
+                item["price_inr"], item["price_is_for"] = missed, "all"
+                added = total_price({**data, "total_price_inr": 0})
+                data["total_price_inr"] = max(data["total_price_inr"], added)  # it may have left this out
     data["total_price_inr"] = total_price(data)
     return data

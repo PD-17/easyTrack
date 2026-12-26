@@ -1,4 +1,4 @@
-"""Build data/food.db from Katori, packaged foods, INDB, USDA, and our own aliases and weights.
+"""Build data/food.db from Katori, packaged foods, INDB, USDA, IFCT, Open Food Facts and our_foods.py.
 
 Get the sources once, from the project folder:
   git clone https://github.com/Vshivam01/indian-food-nutrition-dataset.git sources/katori
@@ -6,6 +6,8 @@ Get the sources once, from the project folder:
   git clone https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-.git sources/indb
   git clone https://github.com/maxsu/USDA-SR28.git sources/usda
   npm pack @ifct2017/compositions, then put its index.csv in sources/ifct
+  download https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz (about 1 GB), then
+    zcat en.openfoodfacts.org.products.csv.gz | awk 'NR==1 || /en:india/' > sources/openfoodfacts/india.tsv
   pip install pandas openpyxl
 Then run: python scripts/build_food_db.py
 """
@@ -16,12 +18,15 @@ from pathlib import Path
 
 import pandas as pd
 
+from our_foods import ALIASES, BASICS, IFCT_FOODS, INGREDIENTS, RECIPES
+
 ROOT = Path(__file__).resolve().parent.parent
 KATORI = ROOT / "sources" / "katori" / "katori-indian-food-dataset.csv"
 PACKAGED_CSV = ROOT / "sources" / "packaged" / "packaged_foods_india-Ieivcg.csv"
 INDB = ROOT / "sources" / "indb" / "INDB.xlsx"
 USDA = ROOT / "sources" / "usda"
 IFCT = ROOT / "sources" / "ifct" / "index.csv"
+OFF = ROOT / "sources" / "openfoodfacts" / "india.tsv"
 DB = ROOT / "data" / "food.db"
 
 MACROS = ("kcal", "protein_g", "carbs_g", "fat_g")
@@ -37,7 +42,7 @@ PIECE_GRAMS = {"Pani puri": 197 / 6, "Paneer tikka": 156 / 6, "Chicken tikka": 1
 PORTIONS = [
     ("", "katori", 150), ("", "bowl", 200), ("", "plate", 250), ("", "serving", 150),
     ("", "cup", 150), ("", "glass", 250),
-    ("vada", "piece", 50), ("ladoo", "piece", 30), ("burfi", "piece", 30), ("kachori", "piece", 50),
+    ("cola", "cup", 250), ("soda", "cup", 250), ("vada", "piece", 50), ("ladoo", "piece", 30), ("burfi", "piece", 30), ("kachori", "piece", 50),
     ("dhokla", "piece", 40), ("cutlet", "piece", 60), ("tikki", "piece", 60), ("kebab", "piece", 40),
     ("poori", "piece", 25), ("thepla", "piece", 40), ("cheela", "piece", 80),
     ("uttapam", "piece", 120), ("sandwich", "piece", 120), ("omelette", "piece", 100),
@@ -65,100 +70,19 @@ EXTRA_PACKAGED = [
 # The packaged dataset has a few impossible prices, such as Rs 1.20 for Maggi.
 LOWEST_PRICE = 5
 
-# Everyday foods from USDA's Standard Reference 28 (public domain).
-# our name, USDA id, usual portion and its grams (mostly USDA's own weights; None = general portions)
-BASICS = [
-    ("Boiled egg", "01129", "piece", 50),
-    ("Curd (dahi)", "01116", None, None),
-    ("Banana", "09040", "piece", 118),
-    ("Apple", "09003", "piece", 182),
-    ("Orange", "09200", "piece", 131),
-    ("Mango", "09176", "piece", 200),  # our rough weight for an Indian mango
-    ("Papaya", "09226", None, None),
-    ("Watermelon", "09326", None, None),
-    ("French fries", "21138", "serving", 117),
-    ("Potato chips", "19411", "serving", 28),
-    ("Bread", "18069", "piece", 25),
-    ("Toast", "18070", "piece", 22),
-    ("Pav", "18350", "piece", 44),
-    ("Butter", "01001", "serving", 14.2),
-    ("Ghee", "01003", "serving", 12.8),
-    ("Cheese slice", "01253", "piece", 21),
-    ("Oats porridge (with water)", "08121", "bowl", 234),
-    ("Cola", "14148", None, None),
-    ("Vanilla ice cream", "19095", "serving", 66),
-    ("Milk chocolate", "19120", "serving", 44),
-]
 USDA_NUTRIENTS = {"208": "kcal", "203": "protein_g", "205": "carbs_g", "204": "fat_g", "606": "sat_fat_g",
                   "645": "mono_fat_g", "646": "poly_fat_g", "605": "trans_fat_g", "269": "sugar_g",
                   "291": "fibre_g", "307": "sodium_mg", "306": "potassium_mg", "601": "cholesterol_mg"}
 
-# Indian Food Composition Tables 2017 (National Institute of Nutrition).
-# our name, IFCT code
-IFCT_FOODS = [("Paneer", "L003"), ("Milk", "L002")]  # whole cow's milk
-
-# One vada pav, in grams: our own rough recipe, worked out from USDA ingredients.
-VADA_PAV = {"18350": 44, "11367": 50, "16157": 12, "04582": 8}  # pav, potato, besan, oil soaked up
-VADA_PAV_GRAMS = 120  # the ingredients plus water in the batter
-
-# No open source covers plain momos, so these copy the label of a frozen brand.
-# our name, packaged food
-MOMOS = [("Momos (veg)", "Prasuma Cheesy Spicy Vegetable Momos"),
-         ("Chicken momos", "Prasuma Desi Chicken Momos")]
-MOMO_GRAMS = 25  # our estimate; a plate is six
-
-ALIASES = {
-    "boiled egg": ["egg", "eggs", "boiled eggs", "anda", "ande", "अंडा", "अंडे"],
-    "milk": ["doodh", "glass of milk", "दूध"],
-    "curd (dahi)": ["curd", "dahi", "yogurt", "yoghurt", "plain curd", "दही"],
-    "paneer": ["पनीर"],
-    "banana": ["bananas", "kela", "kele", "केला", "केले"],
-    "apple": ["apples", "seb", "सेब"],
-    "orange": ["oranges", "santra", "संतरा"],
-    "mango": ["mangoes", "mangos", "aam", "आम"],
-    "papaya": ["papita", "पपीता"],
-    "watermelon": ["tarbooz", "tarbuj", "तरबूज"],
-    "french fries": ["fries", "finger chips"],
-    "potato chips": ["chips", "aloo chips", "चिप्स"],
-    "bread": ["bread slice", "bread slices", "white bread", "ब्रेड"],
-    "toast": ["toasts", "bread toast"],
-    "pav": ["pao", "bun", "पाव"],
-    "butter": ["makhan", "मक्खन"],
-    "ghee": ["घी"],
-    "cheese slice": ["cheese slices", "cheese"],
-    "oats porridge (with water)": ["oats", "oatmeal", "oats porridge", "ओट्स"],
-    "cola": ["coke", "coca cola", "coca-cola", "pepsi", "cold drink", "soft drink", "कोल्ड ड्रिंक"],
-    "vanilla ice cream": ["ice cream", "icecream", "आइसक्रीम"],
-    "milk chocolate": ["chocolate", "चॉकलेट"],
-    "vada pav": ["vada pao", "wada pav", "vadapav", "वड़ा पाव", "वडा पाव"],
-    "momos (veg)": ["momos", "momo", "veg momos", "veg momo", "मोमोज", "मोमो"],
-    "chicken momos": ["chicken momo"],
-    "samosa": ["samose", "samosas", "समोसा", "समोसे"],
-    "chai": ["tea", "chaha", "चाय"],
-    "roti": ["rotis", "chapati", "chapatis", "phulka", "रोटी"],
-    "chana masala": ["chole", "chana", "chickpea curry", "छोले"],
-    "dal tadka": ["dal", "daal", "dal fry", "दाल"],
-    "rice": ["chawal", "bhaat", "steamed rice", "चावल"],
-    "paratha": ["parantha", "parathas", "पराठा"],
-    "idli": ["idlis", "idly", "इडली"],
-    "dosa": ["dosai", "plain dosa", "डोसा"],
-    "pani puri": ["golgappa", "golgappe", "puchka", "पानी पूरी"],
-    "poha": ["pohe", "पोहा"],
-    "balaji masala masti": ["masala masti", "balaji wafers", "balaji chips"],
-    "balaji tomato twist": ["tomato twist"],
-    "theatre project cheddar popcorn": ["theatre project popcorn", "the theatre project popcorn"],
-    "maggi 2-minute instant noodles": ["maggi", "maggi noodles", "maggie", "मैगी"],
-    "parle-g original gluco biscuits": ["parle-g", "parle g", "parleg", "parle-g biscuit"],
-    "kidney bean curry (rajmah curry)": ["rajma", "rajma curry"],
-    "plain khitchdi (plain khichri/khichdi)": ["khichdi"],
-    "sweet lassi (meethi lassi)": ["lassi"],
-    "potato cauliflower (aloo gobhi)": ["aloo gobi"],
-    "potato curry (aloo ki sabzi)": ["aloo sabzi"],
-    "rice kheer (chawal ki kheer)": ["kheer"],
-}
+# No open source covers plain momos or biscuits, so these copy the label of a common brand.
+# our name, packaged food, usual portion, its grams, grams in one piece
+COPIES = [("Momos (veg)", "Prasuma Cheesy Spicy Vegetable Momos", "plate", 150, 25),
+          ("Chicken momos", "Prasuma Desi Chicken Momos", "plate", 150, 25),
+          ("Biscuits", "Parle-G Original Gluco Biscuits", "piece", 6, 6)]
 
 # INDB values that look wrong when compared with other sources, so they are never used.
-BAD_INDB = {"Boiled egg (Ubla anda)", "Besan kadhi with pakodies"}
+BAD_INDB = {"Boiled egg (Ubla anda)", "Besan kadhi with pakodies", "Vegetable burger", "Rice puttu (Ari puttu)",
+            "Thickened sweetened milk (Rabri)", "Hot tea (Garam Chai)", "Plain dosa", "Khaman (dhokla)"}
 
 
 def number(text):
@@ -252,14 +176,96 @@ def read_ifct():
     return found
 
 
-def from_recipe(ingredients, cooked_grams, usda):
+def from_recipe(ingredients, cooked_grams, foods):
     """Values per 100 g of a dish. A detail stays unknown if any ingredient lacks it."""
     values = {}
     for n in NUTRIENTS:
-        parts = [(usda[i][n], grams) for i, grams in ingredients.items()]
+        parts = [(foods[INGREDIENTS[i]][n], grams) for i, grams in ingredients.items()]
         known = all(value is not None for value, _ in parts)
         values[n] = sum(value * grams for value, grams in parts) / cooked_grams if known else None
     return checked(values)
+
+
+def other_names(name):
+    """"Potato samosa (Aloo ka samosa)" -> potato samosa, aloo ka samosa, aloo samosa"""
+    names = set()
+    for part in re.split(r"[()/]", name.lower()):
+        part = " ".join(part.split())
+        if len(part) > 3:
+            names |= {part, " ".join(w for w in part.split() if w not in ("ka", "ki", "ke", "aur"))}
+    return names - {"with cream", "dry", "wet", "curry", "toasted", "grilled", "vegetarian", "medium", "thick",
+                    "thin", "baked", "steamed", "stirred"}
+
+
+# Open Food Facts categories (or words in the name) and the kind of packet they mean, first match wins.
+OFF_KINDS = [
+    ("PLAIN", "flour|atta|rices|basmati|lentil|pulses|dals|spice|masalas|batter|cooking oil|vegetable oil|seeds|"
+              "supplement|ghee|mustard oil|coconut oil|sunflower oil|groundnut oil|olive oil|tea|coffee|"
+              "beverage preparation|powder|premix|drink mix|bread|egg|salts|sugars|honeys|vermicelli"),
+    ("INSTANT FOOD", "noodle|pasta|ready meal|soup|instant|meals"),
+    ("BISCUIT", "biscuit|cookie|cracker|rusk"),
+    ("ICEREAMES", "ice cream|frozen dessert|kulfi"),
+    ("CAKE", "cake|muffin|brownie"),
+    ("CHOCOLATE", "chocolate|cocoa"),
+    ("JUICE", "beverage|drink|juice|soda|water|milkshake|buttermilk|lassi|flavoured milk|colas|chaas"),
+    ("SPREAD", "peanut butter|spread|jam|mayonnaise"),
+    ("SAUCE", "sauce|ketchup|chutney|pickle|condiment|dip"),
+    ("SWEETS", "indian sweet|rasgulla|gulab|soan|laddu|ladoo|burfi|barfi"),
+    ("DAIRY", "milk|curd|yogurt|dairy|cheese|paneer|butter|dairies"),
+    ("SNACKS", "snack|crisp|chip|namkeen|bhujia|mixture|popcorn|wafer|puff|nut|bar|makhana|candies|"
+               "confectioner|cereal|muesli|oat|date|fruit|sev"),
+]
+JUNK = re.compile(r"\b\d+([.,]\d+)?\s*(g|gm|gms|grm|gram|grams|kg|ml|l|ltr|litre|rs|pc|pcs|n)\b\.?|\brs\.?\s*\d+", re.I)
+
+
+def pack_weight(text):
+    """Grams (or ml) on a label such as "70 g" or "4 x 70g" -> 70. None if unclear or a family pack."""
+    found = re.search(r"(\d+(?:[.,]\d+)?)\s*(kg|g|gm|gms|grm|gram|grams|ml|l|ltr|litre)\b", (text or "").lower())
+    if not found:
+        return None
+    grams = float(found[1].replace(",", ".")) * (1000 if found[2] in ("kg", "l", "ltr", "litre") else 1)
+    drink = found[2] in ("ml", "l", "ltr", "litre")
+    return grams if 5 <= grams <= (750 if drink else 250) else None
+
+
+def read_off():
+    """Yield (name, brand, category, pack grams, values per 100 g) for Indian barcodes in Open Food Facts."""
+    columns = {"kcal": "energy-kcal_100g", "protein_g": "proteins_100g", "carbs_g": "carbohydrates_100g",
+               "fat_g": "fat_100g", "sat_fat_g": "saturated-fat_100g", "trans_fat_g": "trans-fat_100g",
+               "sugar_g": "sugars_100g", "fibre_g": "fiber_100g", "sodium_mg": "sodium_100g",
+               "potassium_mg": "potassium_100g", "cholesterol_mg": "cholesterol_100g"}
+    rows = pd.read_csv(OFF, sep="\t", dtype=str, quoting=csv.QUOTE_NONE, on_bad_lines="skip",
+                       keep_default_na=False)
+    groups = {}
+    for r in rows[rows.code.str.startswith("890")].to_dict("records"):
+        values = {n: pd.to_numeric(r[c], errors="coerce") for n, c in columns.items()}
+        values = {n: None if pd.isna(v) else float(v) * (1000 if n.endswith("_mg") else 1)
+                  for n, v in values.items()}
+        brand = r["brands"].split(",")[0].strip()
+        name = " ".join(JUNK.sub(" ", r["product_name"].replace("&amp;", "&")).split()).strip(" -,.(|")
+        if (not brand or len(name) < 3 or len(name) > 70 or not name.isascii()
+                or None in (values[n] for n in MACROS) or min(values[n] for n in MACROS) < 0):
+            continue
+        if name.islower() or name.isupper():
+            name = name.capitalize() if name.islower() else name.title()
+        told = f"{r['categories_en']} {name}".lower()
+        kind = next((k for k, words in OFF_KINDS if re.search(rf"\b({words})s?\b", told)), "PLAIN")
+        solids = values["carbs_g"] + values["protein_g"] + values["fat_g"]
+        if (values["kcal"] > 900 or solids > 105 or not adds_up(values) or (solids == 0 and kind != "JUICE")
+                or (kind in DENSE and values["kcal"] < 250) or (kind == "JUICE" and values["kcal"] > 130)):
+            continue
+        name = re.sub(r"\s*\b\d{8,}\b", "", name)
+        company = re.search(r"\b(ltd|limited|pvt|private|inc|llp|pepsico|mondelez|nestl[eé])\b", brand.lower())
+        first = re.sub("['’]", "", brand.lower()).split()[0].rstrip("s")
+        if not company and first not in re.sub("['’]", "", name.lower()):
+            name = f"{brand} {name}"
+        key = frozenset(re.findall(r"[a-z0-9]+", re.sub("['’]", "", name.lower())))
+        weight = pack_weight(r["quantity"]) or pack_weight(r["product_name"])
+        scans = float(r["unique_scans_n"] or 0)
+        groups.setdefault(key, []).append((scans, name, r["brands"], kind, weight, checked(values)))
+    for same in groups.values():  # one product in many sizes: most scanned details, smallest pack
+        _, name, brand, kind, _, values = max(same, key=lambda p: p[0])
+        yield name, brand, kind, min((p[4] for p in same if p[4]), default=None), values
 
 
 def main():
@@ -267,22 +273,25 @@ def main():
     DB.unlink(missing_ok=True)
     con = sqlite3.connect(DB)
     # Nutrition columns are per 100 g. NULL means the source doesn't say.
+    columns = f"""id integer primary key, name text, brand text, category text,
+        serving_unit text, serving_g real, piece_g real, pack_g real, price_inr real,
+        {", ".join(f"{n} real" for n in NUTRIENTS)},
+        source text, confidence text, flagged integer not null default 0"""
+    # Open Food Facts stays in its own table because of its licence (ODbL).
     con.executescript(f"""
-        create table foods (id integer primary key, name text, brand text, category text,
-            serving_unit text, serving_g real, piece_g real, pack_g real, price_inr real,
-            {", ".join(f"{n} real" for n in NUTRIENTS)},
-            source text, confidence text, flagged integer not null default 0);
+        create table foods ({columns});
+        create table open_food_facts ({columns});
         create table aliases (alias text primary key, food_id integer references foods(id));
         create table portions (food_word text, unit text, grams real, primary key (food_word, unit));
     """)
     con.executemany("insert into portions values (?,?,?)", PORTIONS)
 
-    def add(name, values, source, confidence, flagged=False, category="DISH", **more):
+    def add(name, values, source, confidence, flagged=False, category="DISH", table="foods", **more):
         row = {"name": name, "category": category, "source": source, "confidence": confidence,
                "flagged": int(flagged), **values, **more}
-        cur = con.execute(f"insert into foods ({', '.join(row)}) values ({', '.join('?' * len(row))})",
+        cur = con.execute(f"insert into {table} ({', '.join(row)}) values ({', '.join('?' * len(row))})",
                           list(row.values()))
-        if not flagged:
+        if not flagged and table == "foods":
             con.execute("insert or ignore into aliases values (?,?)", (name.lower(), cur.lastrowid))
 
     with open(KATORI, encoding="utf-8-sig", newline="") as f:
@@ -304,21 +313,28 @@ def main():
         add(name, values, "Indian Packaged Foods 2026 (CC BY 4.0)", "medium", flagged, category,
             brand=brand, pack_g=PACK_GRAMS.get(name), price_inr=price)
 
-    for name, values, flagged in read_indb():
+    usda, ifct = read_usda(), read_ifct()
+    for foods, rows, source, confidence in ((usda, BASICS, "USDA SR28", "medium"),
+                                            (ifct, IFCT_FOODS, "IFCT 2017", "high")):
+        for name, food_id, unit, grams, piece in rows:
+            add(name, foods[food_id], source, confidence, serving_unit=unit, serving_g=grams, piece_g=piece)
+    for name, (unit, grams, piece, ingredients) in RECIPES.items():
+        add(name, from_recipe(ingredients, grams, {**usda, **ifct}), "Our recipe, USDA and IFCT ingredients",
+            "low", serving_unit=unit, serving_g=grams, piece_g=piece)
+    for name, packaged, unit, grams, piece in COPIES:
+        values = con.execute(f"select {', '.join(NUTRIENTS)} from foods where name = ?", (packaged,)).fetchone()
+        add(name, dict(zip(NUTRIENTS, values)), "Copied from a packet label", "low",
+            serving_unit=unit, serving_g=grams, piece_g=piece)
+
+    # INDB comes last, because the other sources are more reliable for the same dish.
+    taken = {name.lower() for name, in con.execute("select name from foods where flagged = 0")}
+    indb = [(name, values, flagged or name.lower() in taken) for name, values, flagged in read_indb()]
+    for name, values, flagged in indb:
         add(name, values, "INDB", "low", flagged)
 
-    usda, ifct = read_usda(), read_ifct()
-    for name, food_id, unit, grams in BASICS:
-        add(name, usda[food_id], "USDA SR28", "medium", serving_unit=unit, serving_g=grams,
-            piece_g=grams if unit == "piece" else None)
-    for name, code in IFCT_FOODS:
-        add(name, ifct[code], "IFCT 2017", "high")
-    add("Vada pav", from_recipe(VADA_PAV, VADA_PAV_GRAMS, usda), "Our recipe, USDA ingredients", "low",
-        serving_unit="piece", serving_g=VADA_PAV_GRAMS, piece_g=VADA_PAV_GRAMS)
-    for name, packaged in MOMOS:
-        values = con.execute(f"select {', '.join(NUTRIENTS)} from foods where name = ?", (packaged,)).fetchone()
-        add(name, dict(zip(NUTRIENTS, values)), "Packaged momos label", "low",
-            serving_unit="plate", serving_g=6 * MOMO_GRAMS, piece_g=MOMO_GRAMS)
+    for name, brand, kind, pack, values in read_off():
+        add(name, values, "Open Food Facts (ODbL)", "medium", category=kind, table="open_food_facts",
+            brand=brand, pack_g=pack)
 
     for name, others in ALIASES.items():
         row = con.execute("select food_id from aliases where alias = ?", (name,)).fetchone()
@@ -326,9 +342,15 @@ def main():
             raise SystemExit(f"Alias target not in database: {name}")
         con.executemany("insert or replace into aliases values (?,?)", [(a, row[0]) for a in others])
 
+    for name, _, flagged in indb:  # the names inside INDB's brackets, unless something else has them
+        if not flagged:
+            food_id = con.execute("select id from foods where name = ? and source = 'INDB'", (name,)).fetchone()[0]
+            con.executemany("insert or ignore into aliases values (?,?)", [(a, food_id) for a in other_names(name)])
+
     con.commit()
     for source, total, flagged in con.execute(
-            "select source, count(*), sum(flagged) from foods group by source"):
+            "select source, count(*), sum(flagged) from (select * from foods union all "
+            "select * from open_food_facts) group by source"):
         print(f"{source}: {total} foods, {flagged} flagged and not used")
 
 

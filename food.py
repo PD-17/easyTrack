@@ -8,7 +8,7 @@ from pathlib import Path
 DB = Path(__file__).parent / "data" / "food.db"
 SKIP_WORDS = {"ki", "ka", "ke", "and", "aur", "with", "the", "of", "a", "in"}
 DRINKS = {"chai", "tea", "coffee", "milk", "lassi", "juice", "milkshake", "shake", "cola", "sherbet",
-          "squash", "punch", "water", "chaas", "buttermilk", "lemonade", "soup"}
+          "squash", "punch", "water", "soda", "beer", "chaas", "buttermilk", "lemonade", "soup"}
 MACROS = ("kcal", "protein_g", "carbs_g", "fat_g")
 NUTRIENTS = (*MACROS, "sat_fat_g", "mono_fat_g", "poly_fat_g", "trans_fat_g", "sugar_g", "fibre_g",
              "sodium_mg", "potassium_mg", "cholesterol_mg")
@@ -20,9 +20,23 @@ def _load():
     con.row_factory = sqlite3.Row
     foods = {r["id"]: dict(r) for r in con.execute("select * from foods where flagged = 0")}
     aliases = {r["alias"]: foods[r["food_id"]] for r in con.execute("select * from aliases")}
+    packets = [dict(r) for r in con.execute("select * from open_food_facts")]
+    for food in packets:
+        food["id"] = f"off-{food['id']}"
+        aliases.setdefault(food["name"].lower(), food)
+    for food in sorted(packets, key=lambda f: len(f["name"])):  # "Cadbury Dairy Milk" is also "dairy milk"
+        if len(short := food["name"].lower().split(" ", 1)) == 2:
+            aliases.setdefault(short[1], food)
     portions = {(r["food_word"], r["unit"]): r["grams"] for r in con.execute("select * from portions")}
     con.close()
-    return list(foods.values()), aliases, portions
+    everything = [*foods.values(), *packets]
+    for food in everything:
+        food["words"] = _words(f"{food['brand'] or ''} {food['name']}")
+    weights = {frozenset(_words(f["name"])): f["pack_g"] for f in packets if f["pack_g"]}
+    for food in foods.values():  # our other packet list has prices but no pack weights
+        if is_packaged(food) and not food["pack_g"]:
+            food["pack_g"] = weights.get(frozenset(_words(food["name"])))
+    return everything, aliases, portions
 
 
 @lru_cache(maxsize=1)
@@ -35,8 +49,13 @@ def by_label():
     return foods
 
 
+@lru_cache(maxsize=1)
+def _labels():
+    return {f["id"]: label for label, f in by_label().items()}
+
+
 def label_of(food):
-    return next(label for label, f in by_label().items() if f["id"] == food["id"])
+    return _labels()[food["id"]]
 
 
 def is_packaged(food):
@@ -45,9 +64,8 @@ def is_packaged(food):
 
 def _brand_named(food, brand):
     """Plain names such as "chips" never match a packet: the brand has to be mentioned."""
-    words = _words(f"{food['brand'] or ''} {food['name']}")
     wanted = _words(brand)
-    return bool(wanted) and all(any(_same(w, other) for other in words) for w in wanted)
+    return bool(wanted) and all(any(_same(w, other) for other in food["words"]) for w in wanted)
 
 
 def exact(name, brand=""):
@@ -61,10 +79,21 @@ def _words(text):
     return [w for w in words if w not in SKIP_WORDS]
 
 
+@lru_cache(maxsize=200_000)
 def _same(a, b):
     if a.removesuffix("s") == b.removesuffix("s"):
         return True
     return min(len(a), len(b)) > 3 and SequenceMatcher(None, a, b).ratio() >= 0.85
+
+
+def packet(name, brand):
+    """The closest packet when every word was said, since a brand often has near-identical ones."""
+    wanted = _words(name)
+    for food in candidates(name, brand):
+        if (is_packaged(food) and len(set(food["words"])) <= len(wanted) + 2
+                and all(any(_same(w, other) for other in food["words"]) for w in wanted)):
+            return food
+    return None
 
 
 def candidates(name, brand="", limit=15):
@@ -76,17 +105,17 @@ def candidates(name, brand="", limit=15):
     for food in _load()[0]:
         if is_packaged(food) and not _brand_named(food, brand):
             continue
-        words = _words(f"{food['brand'] or ''} {food['name']}")
+        words = food["words"]
         if "zero sugar" in food["name"].lower() and "zero" not in wanted:
             continue  # someone who says "coke" doesn't mean the zero-calorie one
         hits = sum(any(_same(w, other) for other in words) for w in wanted)
         if hits * 2 >= len(wanted):
             spelled_same = sum(w in words for w in wanted)
-            found.append((-hits, -spelled_same, len(words), food["name"], food))
-    if any(is_packaged(f[4]) for f in found):  # "Dairy Milk" is a chocolate, not milk
-        found = [f for f in found if is_packaged(f[4])]
-    found.sort(key=lambda f: f[:4])
-    return [f[4] for f in found[:limit]]
+            found.append((-hits, -spelled_same, len(set(words)), not food["pack_g"], food["name"], food))
+    if any(is_packaged(f[-1]) for f in found):  # "Dairy Milk" is a chocolate, not milk
+        found = [f for f in found if is_packaged(f[-1])]
+    found.sort(key=lambda f: f[:-1])
+    return [f[-1] for f in found[:limit]]
 
 
 def _rough_weight(food, unit):
@@ -133,7 +162,7 @@ def units_for(food):
         return ["pack", *[u for u in ("piece", "serving") if (food["category"], u) in _load()[2]], "gram"]
     words = _words(food["name"])
     if food["serving_unit"] in ("cup", "glass") or DRINKS & set(words):
-        return ["cup", "glass", *(["pack"] if "cola" in words else []), "gram"]
+        return ["cup", "glass", *(["pack"] if {"cola", "soda", "beer"} & set(words) else []), "gram"]
     if food["piece_g"] or any(u == "piece" and w and any(_same(w.lower(), x) for x in words)
                               for w, u in _load()[2]):
         return ["piece", "plate", *(["serving"] if food["serving_unit"] == "serving" else []), "gram"]

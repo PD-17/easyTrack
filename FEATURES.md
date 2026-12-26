@@ -20,8 +20,8 @@ In build order, most essential first. Tick items off as they are built, and move
 - [x] 11. Layout that works well on a phone
 - [ ] 12. Dashboard: past days and charts for calories and spending
 - [ ] 13. Insights that join both logs, such as protein per rupee
-- [ ] 14. Pack weights for about 50 popular snacks
-- [ ] 15. For "1 pack" of a packaged item, find the pack's weight on the internet when it isn't in `food.db`
+- [x] 14. Pack weights for popular snacks (about 2,200 packets now have one from Open Food Facts)
+- [ ] 15. For "1 pack" of a packaged item, find the pack's weight on the internet when it isn't in `food.db`. Until then a typical weight is filled in
 - [ ] 16. Follow-up questions in the user's language when a quantity or price is missing
 - [ ] 17. Quick-add list of commonly eaten items
 - [x] 18. Food detail screen, opened by tapping a food: amount, a list of portions that suit that food with their weights (g, piece, katori, plate), meal (breakfast, lunch, dinner, snack), Delete and Save, a summary of calories, fat, carbs and protein, and a full nutrition table that updates with the portion
