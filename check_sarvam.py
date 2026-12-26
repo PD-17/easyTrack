@@ -15,6 +15,13 @@ ENTRIES = [
     ("1 plate chicken momos 80 rupees", 80, ["plate"]),
     ("ek coke 40 rupaye", 40, None),
     ("one plate sushi 300 rupees", 300, ["plate"]),
+    # typed quickly
+    ("alfredo pasta with french fries around 100g", 0, None),
+    ("200g paneer 90 rs", 90, ["gram"]),
+    ("dosa x2 @ 60", 120, ["piece"]),
+    ("samosa 2 chai 1 40", 40, ["piece", "cup"]),
+    ("momos 60", 60, None),
+    ("chips and cookies", 0, None),
 ]
 
 
@@ -25,14 +32,14 @@ def main():
         ok = result["total_price_inr"] == price and units in (None, heard)
         print(f"\n{'ok   ' if ok else 'CHECK'} {text}  ->  Rs {result['total_price_inr']:g}, {heard}")
         for i in result["items"]:
-            match = food.exact(i["name"])
+            match = food.exact(i["name"], i["brand"])
             if match is None:
-                options = food.candidates(i["name"])
+                options = food.candidates(i["name"], i["brand"])
                 match = ai.choose({i["name"]: options})[i["name"]][0] if options else None
-            grams = food.grams_for(match, i["quantity"], i["unit"]) if match else None
-            row = food.log_row(i["name"], i["quantity"], i["unit"], match, grams)
-            print(f"        {i['name']} -> {match['name'] if match else 'no match'}, "
-                  f"{row['grams']} g, {row['kcal']} kcal, {row['source']}")
+            grams = food.grams_for(match, i["quantity"], i["unit"]) if match and i["quantity"] else None
+            print(f"        {i['name']}, {i['quantity'] or 'amount not said'} {i['unit']} -> "
+                  f"{match['name'] if match else 'ask the user'}, {grams} g, "
+                  f"{food.nutrition(match, grams)['kcal']} kcal")
 
 
 if __name__ == "__main__":

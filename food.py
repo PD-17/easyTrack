@@ -7,6 +7,7 @@ from pathlib import Path
 
 DB = Path(__file__).parent / "data" / "food.db"
 SKIP_WORDS = {"ki", "ka", "ke", "and", "aur", "with", "the", "of", "a", "in"}
+NUTRIENTS = {"kcal": "kcal_100g", "protein_g": "protein_100g", "carbs_g": "carbs_100g", "fat_g": "fat_100g"}
 
 
 @lru_cache(maxsize=1)
@@ -20,27 +21,55 @@ def _load():
     return list(foods.values()), aliases, portions
 
 
-def exact(name):
+@lru_cache(maxsize=1)
+def by_label():
+    """Every usable food under a unique label: dishes first, then packaged foods, each A to Z."""
+    foods = {}
+    for f in sorted(_load()[0], key=lambda f: (is_packaged(f), f["name"].lower())):
+        label = f["name"] if f["name"] not in foods else f"{f['name']} ({f['source']})"
+        foods[label] = f
+    return foods
+
+
+def label_of(food):
+    return next(label for label, f in by_label().items() if f["id"] == food["id"])
+
+
+def is_packaged(food):
+    return food["category"] != "DISH"
+
+
+def _brand_named(food, brand):
+    """Plain names such as "chips" never match a packet: the brand has to be mentioned."""
+    words = _words(f"{food['brand'] or ''} {food['name']}")
+    wanted = _words(brand)
+    return bool(wanted) and all(any(_same(w, other) for other in words) for w in wanted)
+
+
+def exact(name, brand=""):
     """The food with this name or alias, or None."""
-    return _load()[1].get(name.strip().lower())
+    food = _load()[1].get(name.strip().lower())
+    return None if food and is_packaged(food) and not _brand_named(food, brand) else food
 
 
 def _words(text):
-    words = re.findall(r"\w+", text.lower())
+    words = re.findall(r"\w+", re.sub("['’]", "", text.lower()))
     return [w for w in words if w not in SKIP_WORDS]
 
 
 def _same(a, b):
-    return a == b or (min(len(a), len(b)) > 3 and SequenceMatcher(None, a, b).ratio() >= 0.85)
+    return a.removesuffix("s") == b.removesuffix("s") or (min(len(a), len(b)) > 3 and SequenceMatcher(None, a, b).ratio() >= 0.85)
 
 
-def candidates(name, limit=15):
-    """Foods sharing at least half the words in name, best first."""
+def candidates(name, brand="", limit=15):
+    """Foods sharing at least half the words in name, best first. Packets only if the brand fits."""
     wanted = _words(name)
     if not wanted:
         return []
     found = []
     for food in _load()[0]:
+        if is_packaged(food) and not _brand_named(food, brand):
+            continue
         words = _words(f"{food['brand'] or ''} {food['name']}")
         if "zero sugar" in food["name"].lower() and "zero" not in wanted:
             continue  # someone who says "coke" doesn't mean the zero-calorie one
@@ -66,13 +95,16 @@ def grams_for(food, quantity, unit):
     return quantity * each if each else None
 
 
-def log_row(name, quantity, unit, food, grams):
-    """One row for the logs. kcal is None when the food or its weight is unknown."""
-    row = {"name": food["name"] if food else name, "quantity": quantity, "unit": unit,
-           "grams": None, "kcal": None, "protein_g": None, "source": None, "confidence": None}
-    if food and grams:
-        row.update(grams=round(grams, 1), kcal=round(grams * food["kcal_100g"] / 100),
-                   source=food["source"], confidence=food["confidence"])
-        if food["protein_100g"] is not None:
-            row["protein_g"] = round(grams * food["protein_100g"] / 100, 1)
-    return row
+def nutrition(food, grams):
+    """Calories and macros for this weight. A value is None when it isn't known."""
+    if not food or not grams:
+        return dict.fromkeys(NUTRIENTS)
+    return {field: None if food[column] is None else round(grams * food[column] / 100, 1)
+            for field, column in NUTRIENTS.items()}
+
+
+def pack_price(food, quantity, unit):
+    """A usual price for whole packets, or None. Dishes have no fixed price, so the app asks."""
+    if food and is_packaged(food) and food["price_inr"] and unit in ("pack", "piece"):
+        return quantity * food["price_inr"]
+    return None

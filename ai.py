@@ -1,5 +1,6 @@
 """Everything that calls Sarvam."""
 import json
+import re
 
 import streamlit as st
 from sarvamai import SarvamAI
@@ -19,12 +20,14 @@ SCHEMA = {
                 "type": "object",
                 "properties": {
                     "name": {"type": "string"},
+                    "brand": {"type": "string"},
+                    "amount_said": {"type": "string"},
                     "quantity": {"type": "number"},
                     "unit": {"type": "string", "enum": UNITS},
                     "price_inr": {"type": "number"},
                     "price_is_for": {"type": "string", "enum": ["one", "all"]},
                 },
-                "required": ["name", "quantity", "unit", "price_inr", "price_is_for"],
+                "required": ["name", "brand", "amount_said", "quantity", "unit", "price_inr", "price_is_for"],
                 "additionalProperties": False,
             },
         },
@@ -34,14 +37,36 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-PROMPT = """You turn a food diary entry, in any Indian language, into JSON.
-- name: the common dish name in English letters, singular, lowercase: samosa, chai, roti, chana masala. Keep brand names.
-- quantity: a number. "ek" is 1, "do" is 2, "aadha" is 0.5. Use 1 if not stated.
-- unit: if they say one, always keep it: plate (प्लेट), katori (कटोरी), bowl, glass, cup, pack, gram. If they don't, use "piece" for countable food, "cup" for tea, "pack" for packets, "serving" otherwise.
-- price_inr: the price stated for that item, or 0 if none was stated for it.
-- price_is_for: "one" if that price is for each piece, otherwise "all".
-- total_price_inr: only a total they state for the whole entry, otherwise 0. Do not add anything up.
-Never add a food that was not mentioned. Never estimate calories or prices."""
+PROMPT = """You turn a food diary entry, in any Indian language, into JSON. Entries are often typed quickly, with no grammar.
+- items: one item for every separate food. Split foods joined by "and", "with", "aur" or just a space: "dal chawal" is dal and rice, "roti sabzi" is roti and sabzi, "pasta with fries" is pasta and french fries. Keep a dish that has one name together: chole bhature, pav bhaji, vada pav, pani puri, masala dosa.
+- name: the common dish name in English letters, singular, lowercase: samosa, chai, roti, chana masala. Keep brand names in it.
+- brand: the company or branded product they named, such as "maggi", "lays", "kurkure", "parle-g", "amul", "burger king". Use "" for plain foods such as chips, noodles, biscuit, cookie, cold drink or paneer. Never guess a brand.
+- amount_said: copy the words that give this item's amount: "2", "ek", "a bowl", "aadha plate", "x3", "100g". Use "" if they gave no amount for it. A price is not an amount.
+- quantity: amount_said as a number. "ek", "a" and "one" are 1, "do" is 2, "aadha" is 0.5, "100g" is 100, "half kg" is 500. Use 1 if amount_said is "".
+- unit: "gram" for a weight. If they say plate (प्लेट), katori (कटोरी), bowl, glass, cup or pack, keep it. Otherwise use "piece" for countable food, "cup" for tea and coffee, "pack" for packets, "serving" for the rest.
+- price_inr: the price stated for that item, or 0 if none was stated for it. "rs", "rupaye", "₹" and "@" mark a price, and so does a bare number of 10 or more at the end: "momos 60" cost 60.
+- price_is_for: "one" if that price is for each piece ("each", "@", "ka ek"), otherwise "all".
+- total_price_inr: only a total they state for the whole entry, otherwise 0. If several foods come before a single price, that price is the total. Do not add anything up.
+Never add a food that was not mentioned. Never estimate amounts, calories or prices."""
+
+
+def _example(name, brand, said, quantity, unit, price=0, price_is_for="all"):
+    return {"name": name, "brand": brand, "amount_said": said, "quantity": quantity, "unit": unit,
+            "price_inr": price, "price_is_for": price_is_for}
+
+
+EXAMPLES = [
+    ("noodles with manchurian around 150g, 200 rs",
+     [_example("noodles", "", "around 150g", 150, "gram"),
+      _example("manchurian", "", "", 1, "serving")], 200),
+    ("idli x3 @ 15", [_example("idli", "", "x3", 3, "piece", 15, "one")], 0),
+    ("kurkure 20", [_example("kurkure", "kurkure", "", 1, "pack", 20)], 0),
+    ("ate thali 150", [_example("thali", "", "", 1, "serving", 150)], 0),
+    ("3 puri bhaji 50",
+     [_example("puri", "", "3", 3, "piece"), _example("bhaji", "", "", 1, "serving")], 50),
+    ("एक समोसा और दो चाय",
+     [_example("samosa", "", "एक", 1, "piece"), _example("chai", "", "दो", 2, "cup")], 0),
+]
 
 
 @st.cache_resource
@@ -65,7 +90,7 @@ def total_price(data):
     """The stated total, or the item prices added up. 0 means no price was stated."""
     if data["total_price_inr"] > 0:
         return data["total_price_inr"]
-    return sum(max(0, i["price_inr"]) * (i["quantity"] if i["price_is_for"] == "one" else 1)
+    return sum(max(0, i["price_inr"]) * ((i["quantity"] or 1) if i["price_is_for"] == "one" else 1)
                for i in data["items"])
 
 
@@ -98,16 +123,44 @@ def choose(questions):
     return results
 
 
-def parse(text):
+def _tidy(item):
+    """Weights are read by code, not by the model, and a missing amount becomes None."""
+    said = item.pop("amount_said").strip().lower()
+    weight = re.search(r"(\d+(?:\.\d+)?)\s*(kg|kilo|g|gm|gms|gram|grams)\b", said)
+    if weight:
+        item["unit"] = "gram"
+        item["quantity"] = float(weight[1]) * (1000 if weight[2].startswith("k") else 1)
+    elif not said or item["quantity"] <= 0:
+        item["quantity"] = None
+        if item["unit"] == "gram":
+            item["unit"] = "serving"
+    if item["brand"].lower() not in item["name"].lower():
+        item["name"] = f"{item['brand']} {item['name']}"
+    return item
+
+
+def _ask(text):
+    messages = [{"role": "system", "content": PROMPT}]
+    for said, items, total in EXAMPLES:
+        answer = json.dumps({"items": items, "total_price_inr": total}, ensure_ascii=False)
+        messages += [{"role": "user", "content": said}, {"role": "assistant", "content": answer}]
     response = client().chat.completions(
         model="sarvam-105b",
-        messages=[{"role": "system", "content": PROMPT}, {"role": "user", "content": text}],
+        messages=[*messages, {"role": "user", "content": text}],
         temperature=0.1,
         reasoning_effort=None,
         max_tokens=1000,
         response_format={"type": "json_schema", "json_schema": {
             "name": "food_entry", "strict": True, "schema": SCHEMA}})
-    data = json.loads(response.choices[0].message.content)
-    data["items"] = [i for i in data["items"] if i["name"].strip() and i["quantity"] > 0]
+    return json.loads(response.choices[0].message.content)
+
+
+def parse(text):
+    """Items and the stated total. An item's quantity is None when no amount was mentioned."""
+    try:
+        data = _ask(text)
+    except json.JSONDecodeError:  # now and then the model never finishes its JSON
+        data = _ask(text)
+    data["items"] = [_tidy(i) for i in data["items"] if i["name"].strip()]
     data["total_price_inr"] = total_price(data)
     return data

@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DB = Path(__file__).parent / "data" / "entries.db"
-ITEM_FIELDS = ("name", "quantity", "unit", "grams", "kcal", "protein_g", "source", "confidence")
+ITEM_FIELDS = ("name", "quantity", "unit", "grams", "kcal", "protein_g", "carbs_g", "fat_g",
+               "source", "confidence")
 
 
 def _connect():
@@ -17,8 +18,11 @@ def _connect():
         create table if not exists entry_items (id integer primary key,
             entry_id integer not null references entries(id), name text not null,
             quantity real not null, unit text not null, grams real, kcal real, protein_g real,
-            source text, confidence text);
+            carbs_g real, fat_g real, source text, confidence text);
     """)
+    have = {row["name"] for row in con.execute("pragma table_info(entry_items)")}
+    for column in {"carbs_g", "fat_g"} - have:  # files made before these columns existed
+        con.execute(f"alter table entry_items add column {column} real")
     return con
 
 
@@ -29,7 +33,7 @@ def save_entry(visitor, text, total, items):
             "insert into entries (visitor_id, created_at, raw_text, total_price_inr) values (?,?,?,?)",
             (visitor, datetime.now(timezone.utc).isoformat(), text, total)).lastrowid
         con.executemany(
-            f"insert into entry_items (entry_id, {', '.join(ITEM_FIELDS)}) values (?,?,?,?,?,?,?,?,?)",
+            f"insert into entry_items (entry_id, {', '.join(ITEM_FIELDS)}) values ({', '.join('?' * (len(ITEM_FIELDS) + 1))})",
             [(entry_id, *(item[f] for f in ITEM_FIELDS)) for item in items])
 
 

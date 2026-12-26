@@ -41,12 +41,15 @@ PACK_GRAMS = {"MAGGI 2-Minute Instant Noodles": 70}
 # Snack categories where under 250 kcal per 100 g means the row is really per serving.
 DENSE = {"BISCUIT", "CHOCOLATE", "SNACKS", "WAFER"}
 
-# name, grams per piece/pack, kcal per 100 g, protein per 100 g (None = unknown)
+# name, grams per pack, kcal per 100 g, protein per 100 g (None = unknown), price of one pack
 EXTRA_PACKAGED = [
-    ("Balaji Masala Masti", 30, 539, 7.4),
-    ("Balaji Tomato Twist", 35, 556, None),
-    ("Theatre Project Cheddar Popcorn", 60, 490.3, None),
+    ("Balaji Masala Masti", 30, 539, 7.4, 10),
+    ("Balaji Tomato Twist", 35, 556, None, 10),
+    ("Theatre Project Cheddar Popcorn", 60, 490.3, None, 60),
 ]
+
+# The packaged dataset has a few impossible prices, such as Rs 1.20 for Maggi.
+LOWEST_PRICE = 5
 
 ALIASES = {
     "samosa": ["samose", "samosas", "समोसा", "समोसे"],
@@ -84,7 +87,7 @@ def number(text):
 
 
 def read_packaged():
-    """Yield (name, brand, category, kcal, protein, flagged) with values per 100 g."""
+    """Yield (name, brand, category, kcal, protein, carbs, fat, price, flagged), nutrition per 100 g."""
     seen = set()
     with open(PACKAGED_CSV, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f):
@@ -103,19 +106,22 @@ def read_packaged():
                        or (r["Category"] in DENSE and kcal * scale < 250))
             if not flagged:
                 seen.add(name.lower())
+            price = number(r["Price_INR"])
             yield (name, r["Brand_Name"].strip(), r["Category"], round(kcal * scale, 1),
-                   round(protein * scale, 1), flagged)
+                   round(protein * scale, 1), round(carbs * scale, 1), round(fat * scale, 1),
+                   price if price and price >= LOWEST_PRICE else None, flagged)
 
 
 def read_indb():
-    """Yield (name, kcal, protein, flagged) per 100 g. INDB's unit_serving_* values are unreliable."""
+    """Yield (name, kcal, protein, carbs, fat, flagged) per 100 g. INDB's unit_serving_* values are unreliable."""
     for r in pd.read_excel(INDB).itertuples():
         name = " ".join(r.food_name.split())
         expected = 4 * r.carb_g + 4 * r.protein_g + 9 * r.fat_g
         # Deep-fried recipes count all the frying oil, so over 60 g fat per 100 g is wrong.
         flagged = (name in BAD_INDB or r.fat_g > 60
                    or abs(r.energy_kcal - expected) > max(0.2 * r.energy_kcal, 20))
-        yield name, round(r.energy_kcal, 1), round(r.protein_g, 1), flagged
+        yield (name, round(r.energy_kcal, 1), round(r.protein_g, 1), round(r.carb_g, 1),
+               round(r.fat_g, 1), flagged)
 
 
 def main():
@@ -125,6 +131,7 @@ def main():
     con.executescript("""
         create table foods (id integer primary key, name text, brand text, category text,
             serving_g real, piece_g real, kcal_100g real, protein_100g real,
+            carbs_100g real, fat_100g real, price_inr real,
             source text, confidence text, flagged integer not null default 0);
         create table aliases (alias text primary key, food_id integer references foods(id));
         create table portions (food_word text, unit text, grams real, primary key (food_word, unit));
@@ -132,12 +139,14 @@ def main():
 
     con.executemany("insert into portions values (?,?,?)", PORTIONS)
 
-    def add(name, serving_g, piece_g, kcal, protein, source, confidence,
-            brand=None, category="DISH", flagged=False):
+    def add(name, serving_g, piece_g, kcal, protein, carbs, fat, source, confidence,
+            brand=None, category="DISH", price=None, flagged=False):
         cur = con.execute(
             "insert into foods (name, brand, category, serving_g, piece_g, kcal_100g, protein_100g,"
-            " source, confidence, flagged) values (?,?,?,?,?,?,?,?,?,?)",
-            (name, brand, category, serving_g, piece_g, kcal, protein, source, confidence, int(flagged)))
+            " carbs_100g, fat_100g, price_inr, source, confidence, flagged)"
+            " values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (name, brand, category, serving_g, piece_g, kcal, protein, carbs, fat, price,
+             source, confidence, int(flagged)))
         if not flagged:
             con.execute("insert or ignore into aliases values (?,?)", (name.lower(), cur.lastrowid))
 
@@ -148,18 +157,20 @@ def main():
             grams = float(r["serving_g"])
             add(r["dish"], grams, PIECE_GRAMS.get(r["dish"], grams),
                 float(r["kcal_per_100g"]), float(r["protein_g_per_100g"]),
+                float(r["carbs_g_per_100g"]), float(r["fat_g_per_100g"]),
                 "Katori (CC BY 4.0)", r["confidence"])
 
-    for name, grams, kcal, protein in EXTRA_PACKAGED:
-        add(name, grams, grams, kcal, protein, "Product listing", "low", category="SNACKS")
+    for name, grams, kcal, protein, price in EXTRA_PACKAGED:
+        add(name, grams, grams, kcal, protein, None, None, "Product listing", "low",
+            category="SNACKS", price=price)
 
-    for name, brand, category, kcal, protein, flagged in read_packaged():
+    for name, brand, category, kcal, protein, carbs, fat, price, flagged in read_packaged():
         grams = PACK_GRAMS.get(name)
-        add(name, grams, grams, kcal, protein, "Indian Packaged Foods 2026 (CC BY 4.0)", "medium",
-            brand, category, flagged)
+        add(name, grams, grams, kcal, protein, carbs, fat,
+            "Indian Packaged Foods 2026 (CC BY 4.0)", "medium", brand, category, price, flagged)
 
-    for name, kcal, protein, flagged in read_indb():
-        add(name, None, None, kcal, protein, "INDB", "low", flagged=flagged)
+    for name, kcal, protein, carbs, fat, flagged in read_indb():
+        add(name, None, None, kcal, protein, carbs, fat, "INDB", "low", flagged=flagged)
 
     for name, others in ALIASES.items():
         row = con.execute("select food_id from aliases where alias = ?", (name,)).fetchone()

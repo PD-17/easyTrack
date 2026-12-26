@@ -4,18 +4,18 @@ In build order, most essential first. Tick items off as they are built, and move
 
 ## 1. Essential: the app isn't reliable or ready to show without these
 
-- [ ] 1. Change any detail before saving: calories, macros, price, quantity, name
-- [ ] 2. Ask for the quantity when it wasn't mentioned, instead of assuming 1
-- [ ] 3. When no price is given and it can't be known, such as street food or a restaurant dish: ask the user
-- [ ] 4. Match packaged foods only when a specific brand or branded product is named, such as "Balaji" or "Maggi". Plain names such as "chips" or "cookies" never match a packaged food
-- [ ] 5. Prices for packaged items in `food.db`, used when no price is given
+- [x] 1. Change any detail before saving: calories, macros, price, quantity, name
+- [x] 2. Ask for the quantity when it wasn't mentioned, instead of assuming 1
+- [x] 3. When no price is given and it can't be known, such as street food or a restaurant dish: ask the user
+- [x] 4. Match packaged foods only when a specific brand or branded product is named, such as "Balaji" or "Maggi". Plain names such as "chips" or "cookies" never match a packaged food
+- [x] 5. Prices for packaged items in `food.db`, used when no price is given
 - [ ] 6. Basics with no good match: egg, milk, banana, curd, vada pav, plain momos
 - [ ] 7. Live link, with entries saved somewhere that survives a restart
 - [ ] 8. Spoken replies: read back the entry and the day's totals (Bulbul v4 Flash)
 
 ## 2. Important: makes the demo strong
 
-- [ ] 9. Layout that works well on a phone
+- [x] 9. Layout that works well on a phone
 - [ ] 10. Dashboard: past days and charts for calories and spending
 - [ ] 11. Insights that join both logs, such as protein per rupee
 - [ ] 12. Pack weights for about 50 popular snacks
