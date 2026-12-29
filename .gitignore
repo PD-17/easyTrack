@@ -5,3 +5,4 @@ __pycache__/
 sources/
 data/entries.db*
 CLAUDE.md
+FEATURES.md
