@@ -1,4 +1,5 @@
 """Everything that calls Sarvam."""
+import base64
 import json
 import re
 
@@ -8,6 +9,10 @@ from sarvamai import SarvamAI
 # Words Saaras should listen for. Add dishes and brands it gets wrong (50 at most).
 KEYTERMS = ["samosa", "chai", "roti", "chole", "dal", "idli", "dosa", "poha", "pani puri",
             "Balaji Masala Masti", "Tomato Twist", "Theatre Project"]
+
+# Bulbul voices that suit a language. The default voice speaks all 11.
+VOICE = "shubh_enhi_ads"
+VOICES = {"hi-IN": "ritu_hi_conversation", "gu-IN": "pooja_gu_conversational"}
 
 UNITS = ["piece", "pack", "serving", "plate", "bowl", "katori", "cup", "glass", "gram"]
 
@@ -83,12 +88,20 @@ def client():
 
 
 def transcribe(audio_bytes, language):
-    """language is a code such as 'hi-IN', or 'unknown' to auto-detect."""
+    """(text, language code). language is a code such as 'hi-IN', or 'unknown' to auto-detect."""
     result = client().speech_to_text.transcribe(
         file=("entry.wav", audio_bytes, "audio/wav"),
         model="saaras:v4", mode="transcribe", language_code=language,
         keyterms=KEYTERMS)
-    return result.transcript
+    return result.transcript, result.language_code or language
+
+
+def speak(text, language):
+    """MP3 audio of the text, from Bulbul."""
+    result = client().text_to_speech.convert(
+        text=text[:1000], language_code=language, model="bulbul:v4-flash", speaker=VOICES.get(language, VOICE),
+        enable_preprocessing=True, output_audio_codec="mp3", request_options={"timeout_in_seconds": 15})
+    return base64.b64decode("".join(result.audios))
 
 
 SURE = 0.6  # below this, the app asks instead of picking a food by itself
@@ -129,6 +142,17 @@ def choose(questions):
         sure = answer.choice != "0" and chance[answer.choice] >= SURE
         results[name] = (foods[int(answer.choice) - 1] if sure else None, [foods[i - 1] for i in order])
     return results
+
+
+def category(text, categories):
+    """The spending category that fits a purchase such as "auto 50 rs". categories: {name: what it covers}"""
+    names = list(categories)
+    answer = client().decisions.create(
+        model="sarvam-prism", state=f'Someone in India wrote this in their expense log: "{text}"',
+        questions={"category": {"type": "choice", "instructions": "Which kind of spending is this?",
+                                "criteria": {str(i): categories[name] for i, name in enumerate(names)}}},
+    ).answers["category"]
+    return names[int(answer.choice)]
 
 
 def _tidy(item):

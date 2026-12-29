@@ -1,0 +1,107 @@
+/* Theme colours and fonts are in .streamlit/config.toml. Only what a theme can't do is here.
+   Every st-key- class comes from a key= in app.py. Keep angle brackets out of this file, or Streamlit drops it all. */
+
+/* Page widths */
+.st-key-top, [class*="st-key-page-"] { max-width: 1120px; margin: 0 auto; }
+.st-key-page-narrow, .st-key-draft { max-width: 680px; margin: 0 auto; }
+
+/* Top bar: name, pages, today's totals. On a phone the pages become a tab bar at the bottom. */
+.st-key-top { padding-bottom: 0.8rem; margin-bottom: 0.75rem; border-bottom: 1px solid #212823; gap: 1.5rem; }
+.st-key-page { flex: 1; }
+.st-key-page [role="radiogroup"] { gap: 4px; }
+.st-key-page button { border-color: transparent !important; border-radius: 0.5rem !important; background: none; padding: 0.4rem 1rem;
+  font-weight: 500; color: #94a099; }
+.st-key-page button:hover { color: #f1f5f2; }
+.st-key-page button[aria-checked="true"], .st-key-page button[kind$="Active"] { background: #12301f; color: #5fe39a; }
+.so-far { display: flex; gap: 0.5rem; margin: 0; white-space: nowrap; }
+.so-far span { border: 1px solid #212823; border-radius: 0.5rem; background: #0c0f0d; padding: 0.25rem 0.65rem; font-size: 0.9rem; font-weight: 600; }
+@media (max-width: 640px) {
+  .st-key-page { position: fixed; z-index: 100; left: 0; right: 0; bottom: 0; width: 100% !important; background: #0c0f0d;
+    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom)); border-top: 1px solid #212823; }
+  .st-key-page [role="radiogroup"] { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  .st-key-page button { width: 100%; min-height: 2.75rem; }
+  [class*="st-key-page-"] { padding-bottom: 5rem; }
+}
+
+/* Buttons: dark text on the bright ones, because white is hard to read there */
+[class*="st-key-go-"] button, [class*="st-key-go-"] button p { color: #04150b; font-weight: 600; }
+[class*="st-key-delete-"] button { background: #ee6426; border-color: #ee6426; color: #160700; font-weight: 600; }
+[class*="st-key-delete-"] button:hover { background: #ff7a3d; border-color: #ff7a3d; color: #160700; }
+
+/* Panels */
+[class*="st-key-panel-"], [role="dialog"] { background: #0c0f0d; border: 1px solid #212823; border-radius: 0.75rem; padding: 1.1rem 1.2rem 1.2rem; }
+[role="dialog"] { padding: 0; }
+[data-testid="stDialog"] { background: rgb(0 0 0 / 0.7); }
+[class*="st-key-panel-"] :is(h2, h3), .st-key-detail-header h2 { padding: 0; }
+
+/* Buttons beside a panel's heading take no extra height */
+.st-key-edit-shortcuts, [class*="st-key-add-"], [class*="st-key-remove-"] { margin-block: -0.6rem; }
+
+/* The box to type or speak in, and what you said */
+.st-key-panel-composer [data-testid="stChatInput"] > div { border: 1px solid #2ecc71; background: #070908; }
+.st-key-panel-composer h2 { padding-bottom: 0.75rem !important; }
+[data-testid="stChatInputMicButton"] { background: #2ecc71; color: #04150b; width: 2.1rem; height: 2.1rem; border-radius: 0.5rem; }
+.st-key-said { background: #12301f; border-radius: 0.75rem 0.75rem 0.2rem 0.75rem; padding: 0.5rem 0.9rem; font-weight: 600; }
+
+/* Cards that log something in one tap: category, name, amounts */
+[class*="st-key-card-"] button { background: #111613; border-color: #212823; height: 100%; padding: 0.7rem 0.85rem; }
+[class*="st-key-card-"] button:hover { border-color: #2ecc71; }
+[class*="st-key-card-"] button p { color: #94a099; font-size: 0.875rem; line-height: 1.5; }
+[class*="st-key-card-"] button strong { color: #f1f5f2; font-size: 1.03rem; font-weight: 600; }
+[class*="st-key-card-"] button p span { font-size: 0.97rem; font-weight: 600; }
+
+/* Lists: name over details, with the amount on the right */
+[class*="st-key-row-"] { border-top: 1px solid #1c231f; }
+:first-child > [class*="st-key-row-recent-"] { border-top: 0; }
+[class*="st-key-row-"] button { border-radius: 0; padding: 0.6rem 0; }
+[class*="st-key-row-"] button p { color: #94a099; font-size: 0.9rem; line-height: 1.45; }
+[class*="st-key-row-"] button strong { color: #f1f5f2; font-size: 1rem; font-weight: 600; }
+[class*="st-key-card-"] button > *, [class*="st-key-row-"] button > * { width: 100%; justify-content: flex-start; text-align: left; }
+[class*="st-key-card-"] button p, [class*="st-key-row-"] button p { text-align: left; }
+[class*="st-key-day-"] { padding: 1rem 0 0.4rem; }
+
+/* The strip of main numbers */
+.totals { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 !important; padding: 0 !important; overflow: hidden;
+  background: #212823; gap: 1px; border: 1px solid #212823; border-radius: 0.75rem; }
+.totals div { background: #0c0f0d; padding: 0.9rem 1.2rem; }
+.totals dt { color: #94a099; font-size: 0.9rem; font-weight: 400; }
+.totals dt i { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 3px; margin-right: 0.4rem; }
+.totals dd { margin: 0; color: #94a099; font-size: 0.875rem; }
+.totals dt + dd { color: #f1f5f2; font-size: 1.85rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.totals div:first-child dt + dd { color: #2ecc71; }
+@media (max-width: 640px) {
+  .totals { grid-template-columns: 1fr 1fr; }
+  .totals div { padding: 0.8rem 1rem; }
+  .totals dt + dd { font-size: 1.6rem; }
+}
+
+/* Money page: a bar for each day, and spending by category */
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: clamp(0.3rem, 1vw, 0.65rem); list-style: none; margin: 0; padding: 0 !important; }
+.week li { margin: 0; text-align: center; color: #94a099; font-size: 0.85rem; }
+.week i { display: flex; align-items: flex-end; height: 150px; margin-bottom: 0.4rem; border-radius: 6px; background: #111613; }
+.week u { width: 100%; min-height: 3px; border-radius: 6px; background: #1f7a48; }
+.week li:last-child u { background: #2ecc71; }
+.week b { display: block; color: #f1f5f2; font-size: 0.9rem; font-weight: 600; }
+.shares { display: grid; gap: 0.8rem; }
+.shares div { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem; }
+.shares b { font-weight: 600; }
+.shares i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: #1c231f; }
+.shares u { display: block; height: 100%; border-radius: 3px; background: #2ecc71; }
+
+/* Food page: the day, and which macros the calories came from */
+.st-key-days { max-width: 20rem; }
+.st-key-days [data-testid="stDateInput"] { position: relative; top: 0.3rem; }
+.macros { display: flex; gap: 3px; height: 10px; }
+.macros i { border-radius: 3px; min-width: 3px; }
+
+/* Nutrition label */
+.label { background: #0c0f0d; border: 1px solid #212823; border-radius: 0.75rem; padding: 1.25rem; }
+.label h2 { margin: 0; padding: 0 0 0.5rem; font-size: 1.5rem; line-height: 1.2; border-bottom: 1px solid #3a443e; }
+.label table { width: 100%; border-collapse: collapse; border-bottom: 0.6rem solid #3a443e; }
+.label th, .label td { border: 0; padding: 0.3rem 0; font-weight: 400; text-align: left; vertical-align: top; }
+.label td, .label thead th:last-child { text-align: right; }
+.label tr.main > * { font-weight: 700; }
+.label tbody tr:not(.sub) { border-top: 1px solid #3a443e; }
+.label tbody tr.sub th { padding-left: 1.25rem; }
+.label .serving > * { font-size: 1.15rem; font-weight: 700; padding: 0.6rem 0; }
+.label .per > * { font-weight: 700; border-top: 1rem solid #3a443e; border-bottom: 0.5rem solid #3a443e; padding: 0.5rem 0; }

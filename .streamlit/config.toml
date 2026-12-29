@@ -1,25 +1,27 @@
-# Colours and fonts. Hind and Baloo 2 also cover Devanagari, so Hindi and Marathi entries match.
-# Black with green, also on devices set to light mode.
+# Colours and fonts. Each line can load only one font, so one loads Latin and the other Devanagari.
+# Near-black with thin outlines and bright green, also on devices set to light mode.
+# style.css does what a theme can't: button text, panels, lists and the page switcher.
 [theme]
 base = "dark"
-primaryColor = "#2b8650"
-backgroundColor = "#000000"
-secondaryBackgroundColor = "#10231a"
-textColor = "#eaf7ec"
-borderColor = "#2c5a3d"
-linkColor = "#8fd9a2"
-orangeTextColor = "#ffb870"  # the "Estimate" label
-font = "Hind:https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&display=swap"
-headingFont = "'Baloo 2':https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&display=swap"
-baseRadius = "0.75rem"
-buttonRadius = "full"
+primaryColor = "#2ecc71"
+backgroundColor = "#070908"
+secondaryBackgroundColor = "#111613"
+textColor = "#f1f5f2"
+borderColor = "#28302b"
+linkColor = "#5fe39a"
+greenTextColor = "#5fe39a"
+orangeTextColor = "#ffd3a1"  # the "Estimate" label
+font = "'Anek Latin', 'Anek Devanagari':https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap"
+headingFont = "'Anek Latin', 'Anek Devanagari':https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;500;600;700&display=swap"
+baseRadius = "0.5rem"
 showWidgetBorder = true
-metricValueFontWeight = 600
-headingFontSizes = ["2rem", "1.5rem", "1.35rem", "1.2rem", "1.1rem", "1rem"]
+headingFontSizes = ["1.9rem", "1.6rem", "1.15rem", "1.1rem", "1rem", "1rem"]
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+baseFontSize = 16
 paddingTop = "1rem"
 
 [client]
-toolbarMode = "viewer"  # no Deploy button on the page
+toolbarMode = "minimal"  # no menu on the page
 
 [browser]
 gatherUsageStats = false

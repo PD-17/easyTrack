@@ -12,18 +12,18 @@ In build order, most essential first. Tick items off as they are built, and move
 - [x] 6. Basics with no good match: egg, milk, banana, curd, vada pav, plain momos
 - [x] 7. Log only money or only calories, when the user doesn't want to log the other one
 - [x] 8. Fill in an estimated quantity and weight for every item instead of showing "?", marked as an estimate and easy to change
-- [ ] 9. Live link, with entries saved somewhere that survives a restart
-- [ ] 10. Spoken replies: read back the entry and the day's totals (Bulbul v4 Flash)
+- [ ] 9. Live link. Entries already survive a restart (the browser keeps a copy), so only the publishing is left
+- [x] 10. Spoken replies: read back the entry and the day's totals (Bulbul v4 Flash)
 
 ## 2. Important: makes the demo strong
 
 - [x] 11. Layout that works well on a phone
-- [ ] 12. Dashboard: past days and charts for calories and spending
+- [ ] 12. Dashboard: past days and charts for calories and spending. The Money page has a 7-day chart, categories and history, and the Food page shows past days. A calorie chart is left
 - [ ] 13. Insights that join both logs, such as protein per rupee
 - [x] 14. Pack weights for popular snacks (about 2,200 packets now have one from Open Food Facts)
 - [ ] 15. For "1 pack" of a packaged item, find the pack's weight on the internet when it isn't in `food.db`. Until then a typical weight is filled in
 - [ ] 16. Follow-up questions in the user's language when a quantity or price is missing
-- [ ] 17. Quick-add list of commonly eaten items
+- [x] 17. Quick-add list of commonly eaten items (AI page), and custom shortcuts for frequent purchases (Money page)
 - [x] 18. Food detail screen, opened by tapping a food: amount, a list of portions that suit that food with their weights (g, piece, katori, plate), meal (breakfast, lunch, dinner, snack), Delete and Save, a summary of calories, fat, carbs and protein, and a full nutrition table that updates with the portion
 - [x] 19. Edit or delete a saved entry
 
