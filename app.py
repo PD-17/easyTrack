@@ -11,6 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import streamlit as st
+from streamlit.errors import StreamlitAPIException
 
 import ai
 import asklog
@@ -96,7 +97,7 @@ def set_demo(on):
         st.query_params["demo"] = "1"
     else:
         del st.query_params["demo"]
-    for key in ("draft", "answered", "opened", "packet", "packets", "added", "add_meal", "voice", "food_day"):
+    for key in ("draft", "pending", "clip", "answered", "opened", "packet", "packets", "added", "add_meal", "voice", "food_day"):
         state.pop(key, None)
 
 
@@ -353,6 +354,7 @@ def usual_meal():
 
 
 def start_draft(text, parsed):
+    state.pop("pending", None)
     state.draft = {"id": uuid.uuid4().hex, "text": text, "items": [], "price_suggested": False, "talk": [("me", text)],
                    "refused": False, "no_price": False, "heard": bool(state.get("aloud"))}
     state.price = float(parsed["total_price_inr"]) or None
@@ -434,13 +436,15 @@ def take_answer(text):
     """Act on what the user said to the last question, then ask the next one."""
     draft = state.draft
     asked, about = next_question()
-    draft["talk"] += [("app", question()), ("me", text)]
+    said = [("app", question()), ("me", text)]
     items = [] if state.mode == MONEY else [i for i in draft["items"] if item_name(i)]
     try:
         meant = ai.understand(in_known_language(text), asked, about["name"] if about else "", [item_name(i) for i in items])
     except Exception as error:
         print("answer failed:", repr(error))
         meant = {"answer": "unclear", "amounts": [], "price_inr": -1}
+    state.pop("pending", None)
+    draft["talk"] += said
     changes = [a for a in meant["amounts"] if 0 < a["food"] <= len(items) and a["quantity"] > 0]
     if draft["refused"] and not changes and meant["price_inr"] < 0:  # they were asked what to change
         if meant["answer"] == "no":
@@ -487,6 +491,7 @@ def take_answer(text):
 def refuse_draft():
     state.draft["talk"] += [("app", question()), ("me", "No")]
     state.draft["refused"], state.aloud = True, False
+    state.pop("pending", None)
     say(question())
 
 
@@ -496,7 +501,7 @@ def show_talk():
         first, *rest = state.draft["talk"]
         lines = [first, *rest[-4:], ("app", question())]
         st.html('<div class="talk">' + "".join(f'<p class="{who}">{escape(text)}</p>' for who, text in lines) + "</div>")
-        sent = st.chat_input("Answer here", key="answer", accept_audio=True, submit_mode="disable")
+        st.chat_input("Answer here", key="answer", accept_audio=True, submit_mode="disable", on_submit=take_message, args=("answer",))
         if next_question()[0] == "save":
             refused = state.draft["refused"]
             with st.container(horizontal=True, gap="small"):
@@ -505,11 +510,6 @@ def show_talk():
                     st.button("Discard entry", icon=":material/delete:", key="drop-entry", on_click=close_draft)
                 else:
                     st.button("No", icon=":material/close:", key="no-save", on_click=refuse_draft)
-    if sent and sent.audio:
-        hear(sent.audio.getvalue())
-    elif sent and sent.text.strip():
-        state.pending, state.aloud = sent.text.strip(), False
-        st.rerun()
 
 
 # ---- Editing the draft. Each field lives in session state as "<field>-<item id>". ----
@@ -653,7 +653,8 @@ def price_online(key):
 def suggest_price():
     """Fill in what it cost last time, or the usual pack price, but only when nobody has given a price."""
     draft = state.draft
-    if state.price is not None and not draft["price_suggested"]:
+    price = state.get("price", draft.get("kept", {}).get("price"))  # it isn't on the screen when only calories are logged
+    if price is not None and not draft["price_suggested"]:
         return
     last_time = insights.last_price(draft["past"], [
         {"name": (matched(i["key"]) or i)["name"], "quantity": state[f"quantity-{i['key']}"],
@@ -730,9 +731,12 @@ def keep_draft():
     fields = ["price", "meal", "spent_on", "category"]
     for item in state.draft["items"]:
         fields += [f"{f}-{item['key']}" for f in ("food", "quantity", "unit", "grams", *MACROS)]
+    kept = state.draft.setdefault("kept", {})
     for field in fields:
         if field in state:
-            state[field] = state[field]
+            kept[field] = state[field]
+        if field in kept:
+            state[field] = kept[field]
 
 
 def save_draft():
@@ -770,6 +774,7 @@ def save_by_hand():
 
 def close_draft(text=""):
     del state["draft"]
+    state.pop("pending", None)
     state.pop("voice", None)
     state.typed = text
 
@@ -843,12 +848,23 @@ def mode_picker():
                          on_change=lambda: state.update(mode=state[key]))
 
 
+def take_message(key):
+    """Keep what was sent until it has been read, so tapping something else meanwhile doesn't lose it."""
+    sent = state[key]
+    if sent.audio:
+        state.clip = sent.audio.getvalue()
+    elif sent.text.strip():
+        state.pending, state.aloud = sent.text.strip(), False
+        if key == "typed":
+            state.language = replies.written_in(state.pending, LANGUAGES[state.speaking])
+
+
 def show_composer():
     meal, (asks, example) = state.get("add_meal"), ASKS[TRACKS]
     show_notice()
     with st.container(key="panel-composer"):
         st.header(f"What did you have for {meal.lower()}?" if meal else asks, anchor=False)
-        sent = st.chat_input(example, key="typed", accept_audio=True, submit_mode="disable")
+        st.chat_input(example, key="typed", accept_audio=True, submit_mode="disable", on_submit=take_message, args=("typed",))
         with st.container(horizontal=True, gap="xsmall", vertical_alignment="center"):
             with st.popover(composer_settings(), icon=":material/tune:", size="small"):
                 st.selectbox("Speaking in", list(LANGUAGES), key="speaking")
@@ -860,12 +876,6 @@ def show_composer():
             st.button("Photo", size="small", icon=":material/photo_camera:", on_click=add_from_photo)
             if TRACKS != MONEY:
                 st.button("What should I eat?", size="small", icon=":material/lightbulb:", on_click=suggest_meal)
-    if sent and sent.audio:
-        hear(sent.audio.getvalue())
-    elif sent and sent.text.strip():
-        state.pending, state.aloud = sent.text.strip(), False
-        state.language = replies.written_in(state.pending, LANGUAGES[state.speaking])
-        st.rerun()
 
 
 def composer_settings():
@@ -881,9 +891,11 @@ def hear(clip):
         with st.spinner("Listening…"):
             heard, spoken = ai.transcribe(clip, state.language if answering else LANGUAGES[state.speaking])
     except Exception as error:
+        state.pop("clip", None)
         print("transcribe failed:", repr(error))
         st.error(ai.problem(error, "Couldn't hear that. Please record again, or type it."))
         return
+    state.pop("clip", None)
     if heard.strip():
         state.pending, state.aloud = heard.strip(), True
         if "draft" in state:
@@ -1550,22 +1562,31 @@ def check_packet():
 def show_ai_page():
     if "clip" in state:
         state.turn += 1  # listen again, whatever comes of this
-        hear(state.pop("clip"))
+        hear(state.clip)
     if "pending" in state:
         with st.spinner("Reading…"):
-            text = state.pop("pending")
+            text = state.pending
             if state.get("hands_free") and re.fullmatch(r"(stop|band karo|बंद करो|बस)[.।!]?", text.strip(), re.I):
+                state.pop("pending")
                 set_hands_free(False)
                 st.rerun()
-            if "draft" in state:
-                take_answer(text)
-            else:
-                read_entry(text)
+            try:
+                if "draft" in state:
+                    take_answer(text)
+                else:
+                    read_entry(text)
+            except Exception:
+                state.pop("pending", None)
+                raise
+            state.pop("pending", None)
     if "draft" in state and not state.draft.get("again"):
         with st.container(key="draft"):
             return show_draft()
     if "draft" in state:
-        edit_and_log()
+        try:
+            edit_and_log()
+        except StreamlitAPIException:  # another pop-up was tapped before this one opened
+            close_draft()
     show_added()
     show_composer()
     show_answer()

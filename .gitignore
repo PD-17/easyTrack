@@ -4,3 +4,4 @@ __pycache__/
 .streamlit/secrets.toml
 sources/
 data/entries.db*
+CLAUDE.md

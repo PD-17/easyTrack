@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 
 DB = Path(__file__).parent / "data" / "entries.db"
 ITEM_FIELDS = ("name", "quantity", "unit", "grams", "kcal", "protein_g", "carbs_g", "fat_g",
@@ -22,9 +23,10 @@ NEW_COLUMNS = {"entries": {"kind": "text not null default 'both'",  # both, calo
                                "estimated": "integer not null default 0"}}
 
 
-def _connect():
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
+_SETUP = Lock()
+
+
+def _set_up(con):
     con.executescript("""
         create table if not exists entries (id integer primary key, visitor_id text not null,
             created_at text not null, raw_text text not null, total_price_inr real not null);
@@ -43,6 +45,13 @@ def _connect():
         for column, kind in columns.items():
             if column not in have:
                 con.execute(f"alter table {table} add column {column} {kind}")
+
+
+def _connect():
+    con = sqlite3.connect(DB, timeout=30)
+    con.row_factory = sqlite3.Row
+    with _SETUP:  # two people opening a new copy of the app together must not both add a column
+        _set_up(con)
     return con
 
 
