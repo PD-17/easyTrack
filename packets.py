@@ -23,10 +23,10 @@ def barcode_in(text):
 
 def grams(text):
     """ "2 x 30 g" -> 60, "1 kg" -> 1000, "200 ml" -> 200. None if there's no weight."""
-    found = re.search(r"(?:(\d+)\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|gm|gms|grams?|ml|l)\b", (text or "").lower())
+    found = re.search(r"(?:(\d+)\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|gm|gms|grams?|ml|l|ltr|lit(?:re|er)s?)\b", (text or "").lower())
     if not found:
         return None
-    return int(found[1] or 1) * float(found[2].replace(",", ".")) * (1000 if found[3] in ("kg", "l") else 1)
+    return int(found[1] or 1) * float(found[2].replace(",", ".")) * (1000 if found[3] == "kg" or found[3][0] == "l" else 1)
 
 
 def look_up(code):

@@ -21,6 +21,7 @@ import insights
 import packets
 import replies
 import storage
+import websearch
 
 IST = ZoneInfo("Asia/Kolkata")
 LANGUAGES = {"Detect for me": "unknown", "Hindi": "hi-IN", "English": "en-IN",
@@ -227,11 +228,12 @@ def read_entry(text):
         parsed = reading.result()
         is_food = bool(parsed["items"])
         if TRACKS == MONEY:
-            parsed["items"] = []  # nothing to look up
+            priced = parsed["total_price_inr"] or not all(i["brand"] for i in parsed["items"])
+            parsed["items"] = [] if priced else parsed["items"]  # only named packets have a price to look up
         find_foods(parsed["items"])
     except Exception as error:
         print("reading failed:", repr(error))
-        state.notice = "Couldn't read that just now. Please try again."
+        state.notice = ai.problem(error)
     else:
         if state.mode == MONEY or not parsed["items"]:
             parsed["total_price_inr"] = parsed["total_price_inr"] or last_number(text)
@@ -355,8 +357,35 @@ def start_draft(text, parsed):
         item["food"] = food.versions(item["food"]).get(where_made(text), item["food"])
         add_item(item)
     suggest_price()
+    look_online()
     kcal = draft_kcal()
-    app_says(reply("kcal", kcal=kcal) if kcal else "")
+    if state.draft["price_suggested"] == "web":  # say it, so someone who is only listening can correct it
+        app_says(reply("total", kcal=kcal, price=state.price) if kcal else reply("price", price=state.price))
+    else:
+        app_says(reply("kcal", kcal=kcal) if kcal else "")
+
+
+def look_online():
+    """Search the internet for the pack weights and prices that food.db doesn't have, for packets named by brand."""
+    items = state.draft["items"]
+    no_price = state.mode != CALORIES and state.price is None and all(
+        i["brand"] or pack_cost(i["key"]) for i in items)  # one price that can't be found leaves no total to suggest
+    wanted, about = [], []
+    for item in items:
+        key, match, pack = item["key"], matched(item["key"]), known_pack(item["key"])
+        weight, sure = food.unit_weight(pack, "pack")
+        whole_pack = state[f"unit-{key}"] == "pack" or (match and food.unit_weight(pack, state[f"unit-{key}"]) == (weight, sure))
+        if not item["brand"] or match and not food.is_packaged(match) or not whole_pack:
+            continue
+        if (state.mode != MONEY and item["guessed_weight"]) or (no_price and not pack_cost(key)):
+            paid = state.price / state[f"quantity-{key}"] if state.price and len(items) == 1 else None
+            wanted.append({"name": item["name"] if item["brand"].lower() in item["name"].lower() else f"{item['brand']} {item['name']}",
+                           "weight": weight if sure else None, "price": pack["price_inr"] or paid, "typical": weight})
+            about.append(item)
+    for item, found in zip(about, websearch.find(wanted)):
+        if found:
+            item["found"] = {**found, "food": state[f"food-{item['key']}"]}
+            update_weight(item["key"])
 
 
 def where_made(text):
@@ -463,7 +492,8 @@ def add_item(item=None):
     options = [label_of(f) for f in item["options"]]
     state.draft["items"].append({
         "key": key, "name": item["name"], "unit": item["unit"], "options": options, "open": not options and not item["food"],
-        "guessed_quantity": not item["quantity"], "guessed_weight": False, "like_last_time": False})
+        "guessed_quantity": not item["quantity"], "guessed_weight": False, "like_last_time": False,
+        "brand": item.get("brand", ""), "found": None})
     state[f"food-{key}"] = label_of(item["food"]) if item["food"] else None
     state[f"quantity-{key}"] = float(item["quantity"] or 1)
     state[f"unit-{key}"] = item["unit"]
@@ -489,15 +519,43 @@ def matched(key):
     return own_packets().get(label) or food.by_label().get(label)
 
 
+def found_online(key):
+    """What the internet search found for this packet, unless the user has picked another food since."""
+    found = draft_item(key)["found"]
+    return found if found and found["food"] == state[f"food-{key}"] else None
+
+
+def known_pack(key):
+    """The matched food, with the pack weight and price found online where food.db has none."""
+    match, found, item = matched(key), found_online(key), draft_item(key)
+    if match and not food.is_packaged(match) or not match and not item["brand"]:
+        return match
+    pack = match or packets.as_food({"name": item["name"], "brand": item["brand"], "pack_g": None}, ())
+    return {**pack, "pack_g": pack["pack_g"] or found["pack_g"], "price_inr": pack["price_inr"] or found["price_inr"]} if found else pack
+
+
+def pack_cost(key):
+    """The usual price for this many whole packs, or None."""
+    quantity = state[f"quantity-{key}"]
+    return food.pack_price(known_pack(key), quantity, state[f"unit-{key}"]) if quantity else None
+
+
+def weight_online(key):
+    """Where the pack weight was found, when that is what the weight on the screen comes from."""
+    found, match = found_online(key), matched(key)
+    from_pack = found and state[f"unit-{key}"] != "gram" and not (match and match["pack_g"])
+    return found if from_pack and food.unit_weight(known_pack(key), state[f"unit-{key}"])[0] == found["pack_g"] else None
+
+
 def update_weight(key):
     """The food, quantity or unit changed: work out the weight, then the nutrition."""
     quantity = state[f"quantity-{key}"]
-    each, known = food.unit_weight(matched(key), state[f"unit-{key}"])
+    each, known = food.unit_weight(known_pack(key), state[f"unit-{key}"])
     before = draft_item(key).get("before")
     if before and (state[f"food-{key}"], state[f"unit-{key}"]) == before["portion"]:
         each = before["each"]  # one portion weighs what it did last time
     state[f"grams-{key}"] = round(quantity * each, 1) if quantity else None
-    draft_item(key)["guessed_weight"] = not known
+    draft_item(key)["guessed_weight"] = not known or weight_online(key) is not None
     update_nutrition(key)
 
 
@@ -525,7 +583,7 @@ def same_weight(grams, unit, each):
 def unit_edited(key):
     item, unit, grams = draft_item(key), state[f"unit-{key}"], state[f"grams-{key}"]
     if grams and "gram" in (unit, item["unit"]):
-        state[f"quantity-{key}"] = same_weight(grams, unit, food.unit_weight(matched(key), unit)[0])
+        state[f"quantity-{key}"] = same_weight(grams, unit, food.unit_weight(known_pack(key), unit)[0])
     item["unit"] = unit
     update_weight(key)
 
@@ -558,6 +616,12 @@ def mark_edited(key):
     state[f"edited-{key}"] = True
 
 
+def price_online(key):
+    """Where this packet's price was found, or None if food.db has one."""
+    found, match = found_online(key), matched(key)
+    return found if found and found["price_inr"] and not (match and match["price_inr"]) else None
+
+
 def suggest_price():
     """Fill in what it cost last time, or the usual pack price, but only when nobody has given a price."""
     draft = state.draft
@@ -569,9 +633,9 @@ def suggest_price():
     if last_time:
         draft["price_suggested"], state.price = "last time", float(last_time)
         return
-    prices = [food.pack_price(matched(i["key"]), state[f"quantity-{i['key']}"], state[f"unit-{i['key']}"])
-              if state[f"quantity-{i['key']}"] else None for i in draft["items"]]
-    draft["price_suggested"] = "pack" if prices and None not in prices else False
+    prices = [pack_cost(i["key"]) for i in draft["items"]]
+    online = any(price_online(i["key"]) for i in draft["items"])
+    draft["price_suggested"] = False if not prices or None in prices else "web" if online else "pack"
     state.price = float(sum(prices)) if draft["price_suggested"] else None
 
 
@@ -784,7 +848,7 @@ def hear(clip):
             heard, spoken = ai.transcribe(clip, state.language if answering else LANGUAGES[state.speaking])
     except Exception as error:
         print("transcribe failed:", repr(error))
-        st.error("Couldn't hear that. Please record again, or type it.")
+        st.error(ai.problem(error, "Couldn't hear that. Please record again, or type it."))
         return
     if heard.strip():
         state.pending, state.aloud = heard.strip(), True
@@ -797,7 +861,7 @@ def hear(clip):
 def amount_fields(item, match):
     key = item["key"]
     units = list(dict.fromkeys([*food.units_for(match), state[f"unit-{key}"]]))
-    labels = unit_labels(units, lambda u: food.unit_weight(match, u))
+    labels = unit_labels(units, lambda u: food.unit_weight(known_pack(key), u))
     st.number_input("Quantity", min_value=0.0, step=1.0, format="%g", key=f"quantity-{key}",
                     on_change=quantity_edited, args=(key,))
     st.selectbox("Unit", units, key=f"unit-{key}", format_func=labels.get, on_change=unit_edited, args=(key,))
@@ -809,6 +873,10 @@ def version_picker(key, match):
         state[f"made-{key}"] = next(made for made, f in versions.items() if f is match)
         st.segmented_control("How was it made?", list(versions), key=f"made-{key}", required=True,
                              on_change=pick_version, args=(key,))
+
+
+def link_to(found):
+    return f"[{found['site']}]({found['url']})"
 
 
 def show_item(item):
@@ -831,7 +899,9 @@ def show_item(item):
             shown = amount_and_weight(quantity, unit, state[f"grams-{key}"], item["guessed_weight"])
             counted = f" · counted as {item_name(item)}" if match and match["name"].lower() != item["name"].lower() else ""
             last_time = ", like last time" if item["like_last_time"] else ""
-            st.caption(f"{shown}{last_time}{counted}{' :gray-badge[Estimate]' if estimated else ''}")
+            site = weight_online(key) if item["guessed_weight"] else None
+            weighed = f" · pack weight from {link_to(site)}" if site else ""
+            st.caption(f"{shown}{last_time}{counted}{weighed}{' :gray-badge[Estimate]' if estimated else ''}")
 
         again = state.draft.get("again")
         if not again:
@@ -868,7 +938,9 @@ def show_item(item):
                     st.number_input(label, min_value=0.0, step=1.0, format="%g", key=f"{field}-{key}",
                                     placeholder="Not known", on_change=mark_edited, args=(key,))
             if item["guessed_weight"]:
-                st.caption("The weight is a typical one. If you know the real weight, enter it above.")
+                st.caption("The weight is for the pack we found online. If yours is different, enter it above."
+                           if weight_online(key) else
+                           "The weight is a typical one. If you know the real weight, enter it above.")
             if state[f"edited-{key}"]:
                 st.caption("Using your numbers.")
             elif match and kcal is not None:
@@ -904,9 +976,11 @@ def show_draft_form():
                             placeholder="How much did it cost?", icon=":material/currency_rupee:",
                             on_change=price_edited)
             if draft["price_suggested"]:
-                st.caption("This is what you paid last time. Change it if it was different."
-                           if draft["price_suggested"] == "last time" else
-                           "This is the usual pack price. Change it if you paid something else.")
+                sites = dict.fromkeys(link_to(f) for f in (price_online(i["key"]) for i in draft["items"]) if f)
+                st.caption({"last time": "This is what you paid last time. Change it if it was different.",
+                            "pack": "This is the usual pack price. Change it if you paid something else.",
+                            "web": f":gray-badge[Estimate] Price from {' and '.join(sites)}. Change it if you paid something else.",
+                            }[draft["price_suggested"]])
             elif state.price is None:
                 st.caption("Enter 0 if it was free." if state.mode == MONEY else
                            "Leave this empty to log only the calories.")
@@ -1376,7 +1450,7 @@ def add_from_photo():
         if type(error).__name__ in ("RerunException", "StopException"):
             raise
         print("photo failed:", repr(error))
-        st.error("Couldn't read that just now. Please try again.")
+        st.error(ai.problem(error))
         return
     st.rerun(scope="fragment")
 
@@ -1431,7 +1505,8 @@ def check_packet():
     saved = next(p for p in own_packets().values() if p["name"] == packet["name"])
     state.language, state.aloud = "en-IN", False
     start_draft(packet["name"], {"total_price_inr": 0, "items": [
-        {"name": packet["name"], "food": saved, "options": [saved], "quantity": None, "unit": "pack"}]})
+        {"name": packet["name"], "brand": packet["brand"], "food": saved, "options": [saved], "quantity": None,
+         "unit": "pack"}]})
     state.category = "Food"
     st.rerun()
 
