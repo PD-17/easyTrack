@@ -5,6 +5,9 @@
   --mono: Consolas, "Inconsolata", ui-monospace, monospace;
 }
 
+/* Streamlit lets a row scroll when its text is a few pixels taller than it. Nothing here needs that. */
+[data-testid="stHorizontalBlock"] { overflow: visible; }
+
 /* Page widths */
 .st-key-top, .st-key-demo-bar, [class*="st-key-page-"] { max-width: 1120px; margin: 0 auto; }
 .st-key-page-narrow, .st-key-draft { max-width: 680px; margin: 0 auto; }
@@ -62,6 +65,8 @@ h3 { text-transform: uppercase; letter-spacing: 0.05em; }
 /* The box to type or speak in */
 .st-key-panel-composer [data-testid="stChatInput"] > div, .st-key-panel-talk [data-testid="stChatInput"] > div { border: 1px solid var(--neon); background: #09090b; }
 .st-key-panel-composer h2 { padding-bottom: 0.75rem !important; }
+[data-testid="stChatInputTextArea"]:placeholder-shown { overflow: hidden; }
+[data-testid="stChatInputTextArea"]::placeholder { white-space: nowrap; }
 [data-testid="stChatInputMicButton"] { background: var(--neon); color: #09090b; width: 2.1rem; height: 2.1rem; border-radius: 0.5rem; }
 
 /* Cards that log something: category, name, amounts */

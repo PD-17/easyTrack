@@ -64,6 +64,8 @@ PHOTO_KINDS = ["Bill", "Packet label", "Barcode"]
 
 st.set_page_config(page_title="Food + expense tracker", page_icon=":material/restaurant:", layout="wide")
 st.html(Path(__file__).with_name("style.css"))
+if ".streamlit.app" in (st.context.url or ""):  # Streamlit's own badge sits over the right end of the phone tabs
+    st.html("<style>@media (max-width: 640px) { .st-key-page { padding-right: 7.75rem !important; } }</style>")
 state = st.session_state
 state.speak_replies = state.get("speak_replies", True)
 state.speaking = state.get("speaking") or "Detect for me"
