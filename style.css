@@ -5,22 +5,30 @@
 .st-key-top, [class*="st-key-page-"] { max-width: 1120px; margin: 0 auto; }
 .st-key-page-narrow, .st-key-draft { max-width: 680px; margin: 0 auto; }
 
-/* Top bar: name, pages, today's totals. On a phone the pages become a tab bar at the bottom. */
-.st-key-top { padding-bottom: 0.8rem; margin-bottom: 0.75rem; border-bottom: 1px solid #212823; gap: 1.5rem; }
-.st-key-page { flex: 1; }
-.st-key-page [role="radiogroup"] { gap: 4px; }
-.st-key-page button { border-color: transparent !important; border-radius: 0.5rem !important; background: none; padding: 0.4rem 1rem;
-  font-weight: 500; color: #94a099; }
-.st-key-page button:hover { color: #f1f5f2; }
-.st-key-page button[aria-checked="true"], .st-key-page button[kind$="Active"] { background: #12301f; color: #5fe39a; }
+/* Top bar: name and today's totals, with three wide tabs under them. On a phone the tabs are at the bottom. */
+.st-key-top { flex-wrap: wrap !important; gap: 0.9rem 1.5rem; margin-bottom: 0.75rem; }
+.st-key-page { order: 3; flex: 0 0 100% !important; width: 100% !important; border-bottom: 1px solid #212823; }
+.st-key-page > div, .st-key-page [data-testid="stButtonGroup"] { width: 100%; }
+.st-key-page [role="radiogroup"] { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; gap: 0; }
+.st-key-page button { width: 100%; min-height: 3.25rem; border: 0 !important; border-bottom: 3px solid transparent !important;
+  border-radius: 0.6rem 0.6rem 0 0 !important; background: none; font-weight: 500; color: #94a099; }
+.st-key-page button p { font-size: 1.05rem; }
+.st-key-page button > div > span { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.st-key-page button [data-testid="stIconMaterial"] { font-size: 1.4rem; width: 1.4rem; height: 1.4rem; line-height: 1; }
+.st-key-page button:hover { color: #f1f5f2; background: #0c0f0d; }
+.st-key-page button[aria-checked="true"], .st-key-page button[kind$="Active"] { background: #0d1c13; color: #5fe39a;
+  border-bottom-color: #2ecc71 !important; }
 .so-far { display: flex; gap: 0.5rem; margin: 0; white-space: nowrap; }
 .so-far span { border: 1px solid #212823; border-radius: 0.5rem; background: #0c0f0d; padding: 0.25rem 0.65rem; font-size: 0.9rem; font-weight: 600; }
 @media (max-width: 640px) {
-  .st-key-page { position: fixed; z-index: 100; left: 0; right: 0; bottom: 0; width: 100% !important; background: #0c0f0d;
-    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom)); border-top: 1px solid #212823; }
-  .st-key-page [role="radiogroup"] { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
-  .st-key-page button { width: 100%; min-height: 2.75rem; }
-  [class*="st-key-page-"] { padding-bottom: 5rem; }
+  .st-key-top { padding-bottom: 0.8rem; border-bottom: 1px solid #212823; }
+  .st-key-page { position: fixed; z-index: 100; left: 0; right: 0; bottom: 0; background: #0c0f0d;
+    padding: 0 0 env(safe-area-inset-bottom); border: 0; border-top: 1px solid #212823; }
+  .st-key-page button { min-height: 4rem; border-radius: 0 !important; border-bottom: 0 !important; border-top: 3px solid transparent !important; }
+  .st-key-page button[aria-checked="true"], .st-key-page button[kind$="Active"] { border-top-color: #2ecc71 !important; }
+  .st-key-page button p { font-size: 0.85rem; line-height: 1.2; }
+  .st-key-page button > div > span { flex-direction: column; gap: 0.1rem; }
+  [class*="st-key-page-"] { padding-bottom: 5.5rem; }
 }
 
 /* Buttons: dark text on the bright ones, because white is hard to read there */
@@ -35,13 +43,12 @@
 [class*="st-key-panel-"] :is(h2, h3), .st-key-detail-header h2 { padding: 0; }
 
 /* Buttons beside a panel's heading take no extra height */
-.st-key-edit-shortcuts, [class*="st-key-add-"], [class*="st-key-remove-"] { margin-block: -0.6rem; }
+.st-key-edit-shortcuts, .st-key-edit-goals, [class*="st-key-add-"], [class*="st-key-remove-"] { margin-block: -0.6rem; }
 
-/* The box to type or speak in, and what you said */
-.st-key-panel-composer [data-testid="stChatInput"] > div { border: 1px solid #2ecc71; background: #070908; }
+/* The box to type or speak in */
+.st-key-panel-composer [data-testid="stChatInput"] > div, .st-key-panel-talk [data-testid="stChatInput"] > div { border: 1px solid #2ecc71; background: #070908; }
 .st-key-panel-composer h2 { padding-bottom: 0.75rem !important; }
 [data-testid="stChatInputMicButton"] { background: #2ecc71; color: #04150b; width: 2.1rem; height: 2.1rem; border-radius: 0.5rem; }
-.st-key-said { background: #12301f; border-radius: 0.75rem 0.75rem 0.2rem 0.75rem; padding: 0.5rem 0.9rem; font-weight: 600; }
 
 /* Cards that log something in one tap: category, name, amounts */
 [class*="st-key-card-"] button { background: #111613; border-color: #212823; height: 100%; padding: 0.7rem 0.85rem; }
@@ -68,6 +75,9 @@
 .totals dt i { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 3px; margin-right: 0.4rem; }
 .totals dd { margin: 0; color: #94a099; font-size: 0.875rem; }
 .totals dt + dd { color: #f1f5f2; font-size: 1.85rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.totals .goal { height: 5px; margin-top: 0.45rem; border-radius: 3px; background: #1c231f; }
+.totals .goal i { display: block; height: 100%; border-radius: 3px; background: #2ecc71; }
+.totals .goal i.over { background: #ee6426; }
 .totals div:first-child dt + dd { color: #2ecc71; }
 @media (max-width: 640px) {
   .totals { grid-template-columns: 1fr 1fr; }
@@ -105,3 +115,21 @@
 .label tbody tr.sub th { padding-left: 1.25rem; }
 .label .serving > * { font-size: 1.15rem; font-weight: 700; padding: 0.6rem 0; }
 .label .per > * { font-weight: 700; border-top: 1rem solid #3a443e; border-bottom: 0.5rem solid #3a443e; padding: 0.5rem 0; }
+/* Questions and answers about an entry */
+.talk { display: flex; flex-direction: column; gap: 0.5rem; }
+.talk p { margin: 0; padding: 0.5rem 0.9rem; border: 1px solid #212823; border-radius: 0.75rem; background: #131815;
+    max-width: 85%; align-self: flex-start; }
+.talk p.me { align-self: flex-end; background: #12301f; border-color: #1d5534; }
+/* Hands-free */
+.hands-free { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.75rem 0; }
+.hands-free p { margin: 0; text-align: center; }
+.hands-free .what { font-weight: 600; }
+.hands-free .hint { color: #a3ada7; font-size: 0.875rem; min-height: 1.4em; }
+.hands-free button { width: 6rem; height: 6rem; border: 0; background: none; display: grid; place-items: center; }
+.hands-free i { width: 3.5rem; height: 3.5rem; border-radius: 50%; background: #3a443e; transition: transform 0.1s; }
+.hands-free[data-mode="listening"] i { background: #2ecc71; }
+.hands-free[data-mode="speaking"] i { background: #5b86d6; }
+.hands-free[data-mode="thinking"] i { animation: wait 1s ease-in-out infinite alternate; }
+.hands-free[data-mode="paused"] button { cursor: pointer; }
+@keyframes wait { to { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .hands-free i { animation: none !important; transition: none; } }

@@ -11,6 +11,9 @@ import streamlit as st
 import ai
 import browser
 import food
+import handsfree
+import insights
+import packets
 import replies
 import storage
 
@@ -18,8 +21,9 @@ IST = ZoneInfo("Asia/Kolkata")
 LANGUAGES = {"Detect for me": "unknown", "Hindi": "hi-IN", "English": "en-IN",
              "Marathi": "mr-IN", "Gujarati": "gu-IN", "Bengali": "bn-IN", "Punjabi": "pa-IN",
              "Tamil": "ta-IN", "Telugu": "te-IN", "Kannada": "kn-IN", "Malayalam": "ml-IN",
-             "Odia": "od-IN"}
-EXAMPLES = ["Do samose aur ek chai, 40 rupaye", "200g paneer, 90 rs", "Auto to college, 60 rs"]
+             "Odia": "od-IN", "Assamese": "as-IN", "Bodo": "brx-IN", "Dogri": "doi-IN", "Kashmiri": "ks-IN",
+             "Konkani": "kok-IN", "Maithili": "mai-IN", "Manipuri": "mni-IN", "Nepali": "ne-IN",
+             "Sanskrit": "sa-IN", "Santali": "sat-IN", "Sindhi": "sd-IN", "Urdu": "ur-IN"}
 NONE_OF_THESE = "None of these"
 QUICK_AMOUNTS = {"½": 0.5, "1": 1.0, "2": 2.0, "3": 3.0}
 MACROS = {"kcal": "Calories (kcal)", "protein_g": "Protein (g)",
@@ -35,7 +39,7 @@ NUTRITION_ROWS = [("Fat", "fat_g", "g", "main"), ("Saturated fat", "sat_fat_g", 
 BOTH, CALORIES, MONEY = "Both", "Only calories", "Only money"
 KINDS = {BOTH: "both", CALORIES: "calories", MONEY: "money"}
 MEALS = ["Breakfast", "Lunch", "Snack", "Dinner"]
-PAGES = ["AI", "Money", "Food"]
+PAGES = {"AI": ":material/auto_awesome:", "Money": ":material/account_balance_wallet:", "Food": ":material/restaurant:"}
 MACRO_COLOURS = {"Protein": "#23a65b", "Carbs": "#5b86d6", "Fat": "#ee6426"}
 # Spending categories, with what each one covers. Sarvam reads the descriptions.
 CATEGORIES = {"Food": "Food and drink", "Travel": "Travel: auto, cab, bus, metro, train, petrol, parking",
@@ -46,11 +50,14 @@ CATEGORIES = {"Food": "Food and drink", "Travel": "Travel: auto, cab, bus, metro
               "Other": "Anything else, or not clear"}
 PERIODS = {"Last 7 days": 7, "Last 30 days": 30, "All time": None}
 MOST_SHORTCUTS = 12
+PHOTO_KINDS = ["Bill", "Packet label", "Barcode"]
 
 st.set_page_config(page_title="Food + expense tracker", page_icon=":material/restaurant:", layout="wide")
 st.html(Path(__file__).with_name("style.css"))
 state = st.session_state
-state.mode = state.get("mode") or BOTH  # what to log; set again on each run so it isn't forgotten
+state.usual_mode = state.get("usual_mode") or BOTH  # what to log; set again on each run so it isn't forgotten
+if "draft" not in state:
+    state.mode = state.usual_mode  # each entry starts with it, and can use another one
 state.speak_replies = state.get("speak_replies", True)
 state.speaking = state.get("speaking") or "Detect for me"
 
@@ -87,25 +94,51 @@ def sync_browser_copy():
 
 # ---- Spoken replies, for entries that were spoken ----
 
+def reply(part, **values):
+    return replies.reply(state.language, part, **values)
+
+
 def say(text):
-    """Speak this once the screen is ready."""
+    """Answer a spoken entry once the screen is ready. state.language is what the user speaks or types in."""
     state.pop("voice", None)
-    if state.get("language") and state.speak_replies:
+    if state.aloud and state.speak_replies:
         state.to_say = text
 
 
 def play_reply(slot):
-    """Show the spoken reply in its place. Bulbul takes a few seconds, so this runs last."""
+    """Show the reply in its place, and speak it. Bulbul takes a few seconds, so this runs last."""
     if "to_say" in state:
         text = state.pop("to_say")
-        try:
-            state.voice = {"text": text, "audio": ai.speak(text, state.language)}
-        except Exception as error:
-            print("speak failed:", repr(error))
+        state.voice = {"text": text, "audio": None}
+        if state.language in replies.REPLIES:  # Bulbul doesn't speak the other languages yet
+            try:
+                state.voice["audio"] = ai.speak(text, state.language)
+            except Exception as error:
+                print("speak failed:", repr(error))
     if "voice" in state:
         with slot.container():
-            st.audio(state.voice["audio"], format="audio/mp3", autoplay=True)
-            st.caption(state.voice["text"])
+            if state.voice["audio"] and not state.get("hands_free"):
+                st.audio(state.voice["audio"], format="audio/mp3", autoplay=True)
+            if "draft" not in state:  # there, the conversation already shows it
+                st.caption(state.voice["text"])
+
+
+def set_hands_free(on):
+    state.hands_free, state.turn = on, state.get("turn", 0) + 1
+    state.pop("voice", None)
+
+
+def got_clip(clip):
+    state.clip = clip
+
+
+def show_hands_free(slot):
+    """The hands-free panel. It stays the same element between turns, so the microphone keeps working."""
+    with slot, st.container(key="panel-hands-free"):
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", wrap=False):
+            st.subheader("Hands-free", anchor=False)
+            st.button("Stop", icon=":material/stop:", key="stop-hands-free", on_click=set_hands_free, args=(False,))
+        handsfree.listen(state.turn, state.voice["audio"] if "voice" in state else None, got_clip)
 
 
 # ---- Reading an entry ----
@@ -114,7 +147,7 @@ def find_foods(items):
     """Add "food" (the match or None) and "options" (likely foods) to every item."""
     unsure = {}
     for item in items:
-        item["food"] = food.exact(item["name"], item["brand"]) or food.packet(item["name"], item["brand"])
+        item["food"] = own_packet(item["name"]) or food.exact(item["name"], item["brand"]) or food.packet(item["name"], item["brand"])
         item["options"] = food.candidates(item["name"], item["brand"])
         if item["food"] is None and item["options"]:
             unsure[item["name"]] = item["options"]
@@ -122,6 +155,28 @@ def find_foods(items):
     for item in items:
         if item["name"] in matches and item["food"] is None:
             item["food"], item["options"] = matches[item["name"]]
+
+
+def own_packets():
+    """Packets the user added, by label. They look like any other food."""
+    if "packets" not in state:
+        state.packets = {f["label"]: f for f in
+                         (packets.as_food(p, food.by_label()) for p in storage.packets(visitor))}
+    return state.packets
+
+
+def own_packet(name):
+    """The user's own packet, when the entry says its whole name or enough of it."""
+    said = set(name.lower().split())
+    for packet in own_packets().values():
+        words = set(packet["name"].lower().split())
+        if said == words or len(said) > 1 and (said <= words or words <= said):
+            return packet
+    return None
+
+
+def label_of(match):
+    return match.get("label") or food.label_of(match)
 
 
 def last_number(text):
@@ -134,7 +189,7 @@ def read_entry(text):
     """Turn text into a draft to check. If that fails, the text goes back in the box."""
     state.pop("voice", None)
     try:
-        parsed = ai.parse(text)
+        parsed = ai.parse(in_known_language(text))
         find_foods(parsed["items"])
     except Exception as error:
         print("parse failed:", repr(error))
@@ -143,17 +198,22 @@ def read_entry(text):
         if state.mode == MONEY or not parsed["items"]:
             parsed["total_price_inr"] = parsed["total_price_inr"] or last_number(text)
         if not parsed["items"] and parsed["total_price_inr"] and state.mode == BOTH:
-            state.mode, state.back_to_both = MONEY, True  # for this entry only
+            state.mode = MONEY
             state.notice = "I found a price but no food, so this will only go in your expense log."
         if parsed["items"] or state.mode == MONEY:
             start_draft(text, parsed)
-            state.category = "Food" if parsed["items"] else guess_category(text)
-            if state.get("language"):
-                kcal = 0 if state.mode == MONEY else sum(state[f"kcal-{i['key']}"] or 0 for i in state.draft["items"])
-                say(replies.check_entry(state.language, text, kcal, state.mode != CALORIES and state.price is None))
+            state.category = "Food" if parsed["items"] else guess_category(in_known_language(text))
+            if state.aloud:
+                said = [line for who, line in state.draft["talk"] if who == "app"]
+                say(" ".join([reply("heard", text=text.strip(" .।")), *said, question()]))
             return
         state.notice = "I didn't find any food in that. Try something like: 2 samosa and 1 chai, 40 rupees"
     state.typed = text
+
+
+def in_known_language(text):
+    """Sarvam 105B reads 11 languages. Anything else is translated for it first."""
+    return text if state.language in replies.REPLIES else ai.translate(text, state.language, "en-IN")
 
 
 def guess_category(text):
@@ -170,13 +230,111 @@ def usual_meal():
 
 
 def start_draft(text, parsed):
-    state.draft = {"text": text, "items": [], "price_suggested": False}
+    state.draft = {"id": uuid.uuid4().hex, "text": text, "items": [], "price_suggested": False, "talk": [("me", text)], "refused": False}
     state.price = float(parsed["total_price_inr"]) or None
     state.spent_on = re.sub(r"\W*(rs\.?|₹)?\s*\d[\d,.]*\s*(rs\.?|rupees|rupaye|रुपये)?\W*$", "", text, flags=re.I) or text
     state.meal = state.pop("add_meal", None) or usual_meal()
+    state.draft["past"] = entries_from(ist_today() - timedelta(days=180))
     for item in parsed["items"]:
+        item["food"] = food.versions(item["food"]).get(where_made(text), item["food"])
         add_item(item)
     suggest_price()
+    kcal = draft_kcal()
+    app_says(reply("kcal", kcal=kcal) if kcal else "")
+
+
+def where_made(text):
+    """The version of a dish to start with, from words such as "dhaba" in the entry."""
+    if re.search(r"dhab[ae]|ढाब", text, re.I):
+        return "Dhaba"
+    return "Restaurant" if re.search(r"restaurant|hotel|swiggy|zomato|रेस्टोरेंट|रेस्तरां|होटल", text, re.I) else "Home"
+
+
+# ---- Questions about the draft, answered by typing or talking ----
+
+def draft_kcal():
+    return 0.0 if state.mode == MONEY else float(sum(state[f"kcal-{i['key']}"] or 0 for i in state.draft["items"]))
+
+
+def next_question():
+    """(what to ask, the item it's about). Amounts come first, then the price, then whether to save."""
+    if state.mode != MONEY:
+        for item in state.draft["items"]:
+            if item["guessed_quantity"] and item["name"]:
+                return "amount", item
+    if state.mode != CALORIES and state.price is None:
+        return "price", None
+    return "save", None
+
+
+def question():
+    if state.draft["refused"]:
+        return reply("not_saved")
+    asked, item = next_question()
+    return reply(f"ask_{asked}", name=item["name"]) if item else reply(f"ask_{asked}")
+
+
+def app_says(text):
+    if text:
+        state.draft["talk"].append(("app", text))
+
+
+def take_answer(text):
+    """Act on what the user said to the last question, then ask the next one."""
+    draft = state.draft
+    asked, about = next_question()
+    draft["talk"] += [("app", question()), ("me", text)]
+    items = [] if state.mode == MONEY else [i for i in draft["items"] if item_name(i)]
+    try:
+        meant = ai.understand(in_known_language(text), asked, about["name"] if about else "", [item_name(i) for i in items])
+    except Exception as error:
+        print("answer failed:", repr(error))
+        meant = {"answer": "unclear", "amounts": [], "price_inr": -1}
+    changes = [a for a in meant["amounts"] if 0 < a["food"] <= len(items) and a["quantity"] > 0]
+    for change in changes:
+        key = items[change["food"] - 1]["key"]
+        state[f"quantity-{key}"] = float(change["quantity"])
+        quantity_edited(key)
+        if change["unit"] != "same":
+            state[f"unit-{key}"] = draft_item(key)["unit"] = change["unit"]
+        update_weight(key)
+    if changes:
+        suggest_price()
+    if meant["price_inr"] >= 0 and state.mode != CALORIES:
+        state.price = float(meant["price_inr"])
+        price_edited()
+        changes.append("price")
+    draft["refused"] = not changes and meant["answer"] == "no" and asked == "save"
+    if not changes and meant["answer"] == "yes" and asked == "amount":
+        quantity_edited(about["key"])  # the amount shown is right
+        changes.append("amount")
+    if not changes and meant["answer"] == "yes" and asked == "save" and save_draft():
+        return
+    kcal, news = draft_kcal(), ""
+    if changes and state.price is not None and state.mode != CALORIES:
+        news = reply("total", kcal=kcal, price=state.price) if kcal else reply("price", price=state.price)
+    elif changes and kcal:
+        news = reply("kcal", kcal=kcal)
+    elif not draft["refused"]:
+        news = reply("unclear")
+    app_says(news)
+    say(" ".join(filter(None, [news, question()])))
+
+
+def show_talk():
+    """The entry, the latest answers, the open question, and a box to answer it."""
+    with st.container(key="panel-talk"):
+        first, *rest = state.draft["talk"]
+        lines = [first, *rest[-3:], ("app", question())]
+        st.html('<div class="talk">' + "".join(f'<p class="{who}">{escape(text)}</p>' for who, text in lines) + "</div>")
+        sent = st.chat_input("Answer here", key="answer", accept_audio=True, submit_mode="disable")
+        if next_question()[0] == "save" and not state.draft["refused"]:
+            st.button("Yes, save", icon=":material/check:", key="yes-save", on_click=save_draft)
+    if sent and sent.audio:
+        hear(sent.audio.getvalue())
+    elif sent and sent.text.strip():
+        state.pending = sent.text.strip()
+        st.rerun()
 
 
 # ---- Editing the draft. Each field lives in session state as "<field>-<item id>". ----
@@ -184,13 +342,17 @@ def start_draft(text, parsed):
 def add_item(item=None):
     item = item or {"name": "", "food": None, "options": [], "quantity": None, "unit": "piece"}
     key = uuid.uuid4().hex
-    options = [food.label_of(f) for f in item["options"]]
+    options = [label_of(f) for f in item["options"]]
     state.draft["items"].append({
         "key": key, "name": item["name"], "unit": item["unit"], "options": options, "open": not options and not item["food"],
-        "guessed_quantity": not item["quantity"], "guessed_weight": False})
-    state[f"food-{key}"] = food.label_of(item["food"]) if item["food"] else None
+        "guessed_quantity": not item["quantity"], "guessed_weight": False, "like_last_time": False})
+    state[f"food-{key}"] = label_of(item["food"]) if item["food"] else None
     state[f"quantity-{key}"] = float(item["quantity"] or 1)
     state[f"unit-{key}"] = item["unit"]
+    usual = not item["quantity"] and item["food"] and insights.last_amount(state.draft["past"], item["food"]["name"])
+    if usual:
+        state[f"quantity-{key}"], state[f"unit-{key}"] = usual
+        draft_item(key).update(unit=usual[1], guessed_quantity=False, like_last_time=True)
     update_weight(key)
 
 
@@ -205,28 +367,35 @@ def remove_item(key):
 
 def matched(key):
     """The database food picked for this item, or None if it's a name the user typed."""
-    return food.by_label().get(state[f"food-{key}"])
+    label = state[f"food-{key}"]
+    return own_packets().get(label) or food.by_label().get(label)
 
 
 def update_weight(key):
     """The food, quantity or unit changed: work out the weight, then the nutrition."""
     quantity = state[f"quantity-{key}"]
     each, known = food.unit_weight(matched(key), state[f"unit-{key}"])
+    before = draft_item(key).get("before")
+    if before and (state[f"food-{key}"], state[f"unit-{key}"]) == before["portion"]:
+        each = before["each"]  # one portion weighs what it did last time
     state[f"grams-{key}"] = round(quantity * each, 1) if quantity else None
     draft_item(key)["guessed_weight"] = not known
     update_nutrition(key)
 
 
 def update_nutrition(key):
-    values = food.nutrition(matched(key), state[f"grams-{key}"])
+    own, grams = draft_item(key).get("own"), state[f"grams-{key}"]
+    keep_own = bool(own) and state[f"food-{key}"] == own["label"]  # numbers the user gave last time, for the new weight
+    values = ({f: None if v is None else round(v * (grams or 0) / own["grams"], 1) for f, v in own["values"].items()}
+              if keep_own else food.nutrition(matched(key), grams))
     for field in MACROS:
         state[f"{field}-{key}"] = values[field]
-    state[f"edited-{key}"] = False
+    state[f"edited-{key}"] = keep_own
     suggest_price()
 
 
 def quantity_edited(key):
-    draft_item(key)["guessed_quantity"] = False
+    draft_item(key).update(guessed_quantity=False, like_last_time=False)
     update_weight(key)
 
 
@@ -244,7 +413,7 @@ def unit_edited(key):
 
 
 def weight_edited(key):
-    draft_item(key).update(guessed_quantity=False, guessed_weight=False)
+    draft_item(key).update(guessed_quantity=False, guessed_weight=False, like_last_time=False)
     update_nutrition(key)
 
 
@@ -262,18 +431,29 @@ def pick_closest(key):
         update_weight(key)
 
 
+def pick_version(key):
+    state[f"food-{key}"] = food.label_of(food.versions(matched(key))[state[f"made-{key}"]])
+    update_weight(key)
+
+
 def mark_edited(key):
     state[f"edited-{key}"] = True
 
 
 def suggest_price():
-    """Fill in usual pack prices, but only when nobody has given a price."""
+    """Fill in what it cost last time, or the usual pack price, but only when nobody has given a price."""
     draft = state.draft
     if state.price is not None and not draft["price_suggested"]:
         return
+    last_time = insights.last_price(draft["past"], [
+        {"name": (matched(i["key"]) or i)["name"], "quantity": state[f"quantity-{i['key']}"],
+         "unit": state[f"unit-{i['key']}"]} for i in draft["items"]])
+    if last_time:
+        draft["price_suggested"], state.price = "last time", float(last_time)
+        return
     prices = [food.pack_price(matched(i["key"]), state[f"quantity-{i['key']}"], state[f"unit-{i['key']}"])
               if state[f"quantity-{i['key']}"] else None for i in draft["items"]]
-    draft["price_suggested"] = bool(prices) and None not in prices
+    draft["price_suggested"] = "pack" if prices and None not in prices else False
     state.price = float(sum(prices)) if draft["price_suggested"] else None
 
 
@@ -313,7 +493,7 @@ def item_row(item):
     row = {field: state[f"{field}-{key}"] for field in ("quantity", "unit", "grams", *MACROS)}
     known = match and row["kcal"] is not None
     row.update(name=match["name"] if match else item_name(item), meal=state.meal,
-               estimated=int(item["guessed_quantity"] or item["guessed_weight"]),
+               estimated=int(item["guessed_quantity"] or item["guessed_weight"] or item["like_last_time"]),
                source="Entered by you" if state[f"edited-{key}"] else match["source"] if known else None,
                confidence=match["confidence"] if known and not state[f"edited-{key}"] else None)
     return row
@@ -344,23 +524,65 @@ def keep_draft():
         state[field] = state[field]
 
 
+def save_draft():
+    """Save what's on the screen. False if something is missing."""
+    draft, missing = state.draft, missing_details()
+    if missing:
+        state.problem = "Before saving, add " + ", and ".join(missing) + "."
+        return False
+    try:
+        entry_id = storage.save_entry(
+            visitor, state.spent_on.strip() or draft["text"] if state.mode == MONEY else draft["text"],
+            0 if state.mode == CALORIES else state.price,
+            [] if state.mode == MONEY else [item_row(i) for i in draft["items"]], KINDS[state.mode],
+            state.category if state.mode == MONEY else "Food")
+    except Exception as error:
+        print("save failed:", repr(error))
+        state.problem = "Couldn't save. Your entry is still here, so try again."
+        return False
+    if draft.get("again"):
+        added(entry_id, state.spent_on if state.mode == MONEY else ", ".join(item_name(i) for i in draft["items"]))
+    else:
+        state.saved = {BOTH: "Saved to both logs", CALORIES: "Saved to your calorie log",
+                       MONEY: "Saved to your expense log"}[state.mode]
+        state.say_totals = True
+    close_draft()
+    return True
+
+
 def close_draft(text=""):
     del state["draft"]
     state.pop("voice", None)
     state.typed = text
-    if state.pop("back_to_both", False):
-        state.mode = BOTH
 
 
 # ---- The screens ----
 
 def totals_strip(cells):
-    """One outlined box with the main numbers. cells: [(label, value, note)]"""
+    """One outlined box with the main numbers. cells: [(label, value, note)], or with a share of a goal at the end"""
     boxes = ""
-    for label, value, note in cells:
+    for label, value, note, *share in cells:
         dot = f'<i style="background: {MACRO_COLOURS[label]}"></i>' if label in MACRO_COLOURS else ""
-        boxes += f"<div><dt>{dot}{label}</dt><dd>{value}</dd><dd>{note}</dd></div>"
+        boxes += f"<div><dt>{dot}{label}</dt><dd>{value}</dd><dd>{note}</dd>{goal_bar(*share)}</div>"
     st.html(f'<dl class="totals">{boxes}</dl>')
+
+
+def goal_bar(share=None):
+    if share is None:
+        return ""
+    return f'<dd class="goal"><i class="{"over" if share > 1 else ""}" style="width: {min(share, 1):.0%}"></i></dd>'
+
+
+def with_goal(label, value, note, used, goal, show):
+    """A cell for totals_strip: how much of the goal is left, or the usual note if there's no goal."""
+    if not goal:
+        return label, value, note
+    left = goal - used
+    return label, value, f"{show(abs(left))} {'left of' if left >= 0 else 'over'} {show(goal)}", used / goal
+
+
+def kcal_text(value):
+    return f"{value:,.0f}"
 
 
 def count(number, thing):
@@ -385,7 +607,11 @@ def show_notice():
 
 
 def mode_picker():
-    st.segmented_control("What to log", list(KINDS), key="mode", required=True)
+    """What to log for this entry. A new key each time, or the browser would bring back the last entry's choice."""
+    key = f"mode-{state.draft['id']}"
+    state[key] = state.mode
+    st.segmented_control("What to log", list(KINDS), key=key, required=True,
+                         on_change=lambda: state.update(mode=state[key]))
 
 
 def show_composer():
@@ -397,36 +623,57 @@ def show_composer():
         with st.container(horizontal=True, gap="xsmall", vertical_alignment="center"):
             with st.popover(composer_settings(), icon=":material/tune:", size="small"):
                 st.selectbox("Speaking in", list(LANGUAGES), key="speaking")
-                mode_picker()
+                st.segmented_control("What to log", list(KINDS), key="usual_mode", required=True)
                 st.toggle("Read spoken entries back to me", key="speak_replies")
-            for example in EXAMPLES:
-                st.button(example, size="small", on_click=state.update, args=({"typed": example},))
+            st.button("Hands-free", size="small", icon=":material/headset_mic:", on_click=set_hands_free, args=(True,))
+            st.button("Photo", size="small", icon=":material/photo_camera:", on_click=add_from_photo)
     if sent and sent.audio:
-        hear(sent.audio)
+        hear(sent.audio.getvalue())
     elif sent and sent.text.strip():
-        state.pending, state.language = sent.text.strip(), None
+        state.pending, state.aloud = sent.text.strip(), False
+        state.language = replies.written_in(state.pending, LANGUAGES[state.speaking])
         st.rerun()
 
 
 def composer_settings():
     """The settings in use, so they can be seen without opening the menu."""
     language = "Any language" if LANGUAGES[state.speaking] == "unknown" else state.speaking
-    return language if state.mode == BOTH else f"{language}, {state.mode.lower()}"
+    return language if state.usual_mode == BOTH else f"{language}, {state.usual_mode.lower()}"
 
 
 def hear(clip):
+    """Turn a recording into the next entry, or into an answer if there's a draft. A short answer keeps its language."""
+    answering = "draft" in state and state.aloud
     try:
         with st.spinner("Listening…"):
-            heard, spoken = ai.transcribe(clip.getvalue(), LANGUAGES[state.speaking])
+            heard, spoken = ai.transcribe(clip, state.language if answering else LANGUAGES[state.speaking])
     except Exception as error:
         print("transcribe failed:", repr(error))
         st.error("Couldn't hear that. Please record again, or type it.")
         return
     if heard.strip():
-        state.pending = heard.strip()
-        state.language = spoken if spoken in replies.REPLIES else "en-IN"
+        state.pending, state.aloud = heard.strip(), True
+        if not answering:
+            state.language = spoken if spoken in LANGUAGES.values() and spoken != "unknown" else "en-IN"
         st.rerun()
     st.warning("The recording was silent. Please try again.")
+
+
+def amount_fields(item, match):
+    key = item["key"]
+    units = list(dict.fromkeys([*food.units_for(match), state[f"unit-{key}"]]))
+    labels = unit_labels(units, lambda u: food.unit_weight(match, u))
+    st.number_input("Quantity", min_value=0.0, step=1.0, format="%g", key=f"quantity-{key}",
+                    on_change=quantity_edited, args=(key,))
+    st.selectbox("Unit", units, key=f"unit-{key}", format_func=labels.get, on_change=unit_edited, args=(key,))
+
+
+def version_picker(key, match):
+    versions = food.versions(match)
+    if versions:
+        state[f"made-{key}"] = next(made for made, f in versions.items() if f is match)
+        st.segmented_control("How was it made?", list(versions), key=f"made-{key}", required=True,
+                             on_change=pick_version, args=(key,))
 
 
 def show_item(item):
@@ -448,8 +695,12 @@ def show_item(item):
         if quantity:
             shown = amount_and_weight(quantity, unit, state[f"grams-{key}"], item["guessed_weight"])
             counted = f" · counted as {item_name(item)}" if match and match["name"].lower() != item["name"].lower() else ""
-            st.caption(f"{shown}{counted}{' :orange-badge[Estimate]' if estimated else ''}")
+            last_time = ", like last time" if item["like_last_time"] else ""
+            st.caption(f"{shown}{last_time}{counted}{' :orange-badge[Estimate]' if estimated else ''}")
 
+        again = state.draft.get("again")
+        if not again:
+            version_picker(key, match)
         if not state[f"food-{key}"] and item["options"]:
             st.pills("Which is closest?", [*item["options"][:4], NONE_OF_THESE], key=f"closest-{key}", wrap=True,
                      on_change=pick_closest, args=(key,))
@@ -459,18 +710,22 @@ def show_item(item):
             st.pills(f"You didn't say how much, so I assumed {amount(1, unit)}. Change it?",
                      list(QUICK_AMOUNTS), key=f"quick-{key}", on_change=set_quick_amount, args=(key,))
 
+        if again:
+            with st.grid(2, min_column_width=110, gap="small"):
+                amount_fields(item, match)
         with st.expander("Edit details", icon=":material/tune:", expanded=item["open"]):
-            others = [label for label in food.by_label() if label not in item["options"]]
+            if again:
+                version_picker(key, match)
+            others = [label for label in [*own_packets(), *food.by_label()] if label not in item["options"]]
+            typed = state[f"food-{key}"]  # a name of the user's own
+            if typed and typed not in item["options"] and typed not in others:
+                others.insert(0, typed)
             st.selectbox("Food", [*item["options"], *others], key=f"food-{key}", index=None,
                          placeholder="Pick a food, or type a name", accept_new_options=True,
                          on_change=update_weight, args=(key,))
-            units = list(dict.fromkeys([*food.units_for(match), unit]))
-            labels = unit_labels(units, lambda u: food.unit_weight(match, u))
-            with st.grid(3, min_column_width=80, gap="small"):
-                st.number_input("Quantity", min_value=0.0, step=1.0, format="%g", key=f"quantity-{key}",
-                                on_change=quantity_edited, args=(key,))
-                st.selectbox("Unit", units, key=f"unit-{key}",
-                             format_func=labels.get, on_change=unit_edited, args=(key,))
+            with st.grid(1 if again else 3, min_column_width=80, gap="small"):
+                if not again:
+                    amount_fields(item, match)
                 st.number_input("Weight (g)", min_value=0.0, step=10.0, format="%g", key=f"grams-{key}",
                                 on_change=weight_edited, args=(key,))
             with st.grid(4, min_column_width=110, gap="small"):
@@ -489,11 +744,16 @@ def show_draft():
     draft = state.draft
     st.title("Check your entry", anchor=False)
     show_notice()
-    with st.container(horizontal=True, horizontal_alignment="right"):
-        with st.container(key="said", width="content"):
-            st.markdown(draft["text"])
+    show_talk()
     slot = st.empty()
     mode_picker()
+    show_draft_form()
+    return slot
+
+
+def show_draft_form():
+    """The foods, the price and the Save button, on the page or in the pop-up."""
+    draft, again = state.draft, state.draft.get("again")
     if state.mode != MONEY:
         for item in draft["items"]:
             show_item(item)
@@ -509,43 +769,34 @@ def show_draft():
                             placeholder="How much did it cost?", icon=":material/currency_rupee:",
                             on_change=price_edited)
             if draft["price_suggested"]:
-                st.caption("This is the usual pack price. Change it if you paid something else.")
+                st.caption("This is what you paid last time. Change it if it was different."
+                           if draft["price_suggested"] == "last time" else
+                           "This is the usual pack price. Change it if you paid something else.")
             elif state.price is None:
                 st.caption("Enter 0 if it was free." if state.mode == MONEY else
                            "You didn't mention a price. Enter it, or choose “Only calories” above.")
-        save = st.button("Save entry", type="primary", icon=":material/check:", width="stretch",
-                         key="go-save-entry")
+        st.button("Save entry", type="primary", icon=":material/check:", width="stretch", key="go-save-entry",
+                  on_click=save_draft)
+        if "problem" in state:
+            st.error(state.pop("problem"))
         with st.container(horizontal=True, horizontal_alignment="center"):
-            st.button("Edit the text", type="tertiary", on_click=close_draft, args=(draft["text"],))
-            st.button("Discard", type="tertiary", on_click=close_draft)
-    if save:
-        missing = missing_details()
-        if missing:
-            st.error("Before saving, add " + ", and ".join(missing) + ".")
-            return slot
-        try:
-            storage.save_entry(
-                visitor, state.spent_on.strip() or draft["text"] if state.mode == MONEY else draft["text"],
-                0 if state.mode == CALORIES else state.price,
-                [] if state.mode == MONEY else [item_row(i) for i in draft["items"]], KINDS[state.mode],
-                state.category if state.mode == MONEY else "Food")
-        except Exception as error:
-            print("save failed:", repr(error))
-            st.error("Couldn't save. Your entry is still here, so try again.")
-        else:
-            state.saved = {BOTH: "Saved to both logs", CALORIES: "Saved to your calorie log",
-                           MONEY: "Saved to your expense log"}[state.mode]
-            state.finished = True
-            state.say_totals = bool(state.get("language"))
-            st.rerun()
-    return slot
+            if not again:
+                st.button("Edit the text", type="tertiary", on_click=close_draft, args=(draft["text"],))
+            st.button("Cancel" if again else "Discard", type="tertiary", on_click=close_draft)
 
 
 # ---- One saved food or expense, opened from the logs ----
 
+def saved_match(item):
+    """The food a saved item came from, or None."""
+    if item["source"] == "Your packet":
+        return next((p for p in own_packets().values() if p["name"] == item["name"]), None)
+    return food.named(item["name"], item["source"]) if item["source"] else None
+
+
 def open_food(entry_id, item):
     state.pop("voice", None)  # or it would play again on the way back
-    match = food.named(item["name"], item["source"]) if item["source"] else None
+    match = saved_match(item)
     state.opened = {"entry": entry_id, "item": item, "match": match, "unit": item["unit"], "own_numbers": match is None}
     state.d_quantity, state.d_unit = item["quantity"], item["unit"]
     state.d_meal = item["meal"]
@@ -836,9 +1087,35 @@ def common_entries():
 
 
 def log_again(entry):
-    items = [{**i, "meal": usual_meal()} for i in entry["items"]]
-    added(storage.save_entry(visitor, entry["raw_text"], entry["total_price_inr"], items, entry["kind"],
-                             category_of(entry)), expense_title(entry))
+    """Fill the pop-up with this entry, so anything can be changed before it's logged."""
+    state.language, state.aloud = "en-IN", False
+    state.mode = next(name for name, kind in KINDS.items() if kind == entry["kind"])
+    items = [{**i, "food": saved_match(i)} for i in entry["items"]]
+    start_draft(entry["raw_text"], {"total_price_inr": entry["total_price_inr"], "items": [
+        {**i, "options": [i["food"]] if i["food"] else []} for i in items]})
+    state.draft["again"], state.category = True, category_of(entry)
+    for item, before in zip(state.draft["items"], items):
+        key, item["open"] = item["key"], False
+        state[f"food-{key}"] = state[f"food-{key}"] or before["name"]
+        state[f"grams-{key}"] = before["grams"] or state[f"grams-{key}"]
+        if before["grams"] and before["quantity"]:
+            item["before"] = {"portion": (state[f"food-{key}"], before["unit"]),
+                              "each": before["grams"] / before["quantity"]}
+        if not before["food"]:
+            item["own"] = {"label": state[f"food-{key}"], "grams": state[f"grams-{key}"] or 1,
+                           "values": {f: before[f] for f in MACROS}}
+        update_nutrition(key)
+    if entry["kind"] != "calories":
+        state.price = float(entry["total_price_inr"])
+        # with one food, a new amount changes the price too
+        state.draft["price_suggested"] = "last time" if len(items) == 1 and state.price else False
+
+
+@st.dialog("Log again", on_dismiss=close_draft)
+def edit_and_log():
+    if "draft" not in state:  # saved or cancelled
+        st.rerun()
+    show_draft_form()
 
 
 def show_common():
@@ -846,7 +1123,7 @@ def show_common():
     if not common:
         return
     with st.container(key="panel-common"):
-        panel_heading("Commonly used", "Tap to log again")
+        panel_heading("Commonly used", "Tap to edit and log")
         with st.grid(3, min_column_width=140, gap="xsmall"):
             for entry in common:
                 detail = []
@@ -870,27 +1147,158 @@ def macro_share(items, field):
 
 
 def show_today():
-    week = entries_from(ist_today() - timedelta(days=6))
-    entries = [e for e in week if made_at(e).date() == ist_today()]
+    today, goals = ist_today(), storage.goals(visitor)
+    recent = entries_from(min(today.replace(day=1), today - timedelta(days=6)))
+    week = [e for e in recent if made_at(e).date() > today - timedelta(days=7)]
+    entries = [e for e in recent if made_at(e).date() == today]
     items = [i for e in entries for i in e["items"]]
     kcal, paid = total_of(items, "kcal"), [e for e in entries if e["kind"] != "calories"]
     slot = st.empty()
-    totals_strip([("Calories today", f"{kcal:,.0f}", count(len(items), "food")),
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", wrap=False):
+        st.subheader("Today", anchor=False)
+        st.button("Goals", type="tertiary", icon=":material/flag:", key="edit-goals", on_click=edit_goals)
+    if goals["budget_inr"]:
+        month = spent([e for e in recent if made_at(e).date() >= today.replace(day=1)])
+        last = with_goal(f"Spent in {today:%B}", rupees(month), "", month, goals["budget_inr"], rupees)
+    else:
+        last = ("Last 7 days", rupees(spent(week)), f"{rupees(round(spent(week) / 7))} a day")
+    totals_strip([with_goal("Calories", kcal_text(kcal), count(len(items), "food"), kcal, goals["kcal"], kcal_text),
                   ("Protein", f"{total_of(items, 'protein_g'):.0f} g", macro_share(items, "protein_g")),
-                  ("Spent today", rupees(spent(entries)), count(len(paid), "purchase")),
-                  ("Last 7 days", rupees(spent(week)), f"{rupees(round(spent(week) / 7))} a day")])
-    if state.pop("say_totals", False):
-        say(replies.day_totals(state.language, kcal, spent(entries)))
+                  ("Spent", rupees(spent(entries)), count(len(paid), "purchase")),
+                  last])
+    if state.pop("say_totals", False) and state.get("aloud"):
+        say(reply("day", kcal=float(kcal), spent=float(spent(entries))))
     return slot
 
 
+@st.dialog("Your goals")
+def edit_goals():
+    goals = storage.goals(visitor)
+    with st.form("goals_form", border=False):
+        kcal = st.number_input("Calories a day", min_value=0.0, step=50.0, format="%g", value=goals["kcal"],
+                               placeholder="No goal", key="goal-kcal")
+        budget = st.number_input("Budget a month (₹)", min_value=0.0, step=100.0, format="%g", value=goals["budget_inr"],
+                                 placeholder="No goal", key="goal-budget")
+        st.caption("Leave a box empty if you don't want that goal.")
+        if st.form_submit_button("Save goals", type="primary", width="stretch", key="go-goals"):
+            storage.set_goals(visitor, kcal, budget)
+            st.rerun()
+
+
+@st.dialog("Add from a photo")
+def add_from_photo():
+    if "packet" in state:
+        return check_packet()
+    kind = st.segmented_control("What is it?", PHOTO_KINDS, default="Bill", key="photo-kind", required=True)
+    typed = ""
+    if kind == "Barcode":
+        typed = st.text_input("Number under the barcode", placeholder="8901491101844", key="barcode")
+    photo = st.file_uploader("Or a photo of it" if kind == "Barcode" else "Take or choose a photo", ["jpg", "jpeg", "png"],
+                             key="photo", max_upload_size=10)
+    st.caption("The photo goes to Sarvam to be read. This app doesn't keep it.")
+    if not st.button("Look it up" if typed else "Read photo", type="primary", width="stretch", key="go-read-photo",
+                     disabled=not (typed or photo)):
+        return
+    try:
+        with st.spinner("Reading… this takes about 6 seconds."):
+            read = {"barcode": typed} if typed else ai.read_photo(photo.getvalue(), photo.type, kind)
+            if kind == "Barcode":
+                code = packets.barcode_in(read.get("barcode"))
+                if code is None:
+                    st.error("That barcode number doesn't look right. Check the digits, or type them in.")
+                    return
+                state.packet = packets.look_up(code)
+                if state.packet is None:
+                    del state["packet"]
+                    st.error("Open Food Facts doesn't have this packet. Try a photo of its nutrition label.")
+                    return
+            elif kind == "Packet label":
+                state.packet = packets.from_label(read)
+            else:
+                if not start_from_bill(read):
+                    st.error("I couldn't find any items or a total on that. Try a sharper photo.")
+                    return
+                st.rerun()
+    except Exception as error:
+        if type(error).__name__ in ("RerunException", "StopException"):
+            raise
+        print("photo failed:", repr(error))
+        st.error("Couldn't read that just now. Please try again.")
+        return
+    st.rerun(scope="fragment")
+
+
+def start_from_bill(read):
+    """Open a bill as an entry to check: its foods and what was paid, or just the money if there's no food on it."""
+    lines = [i for i in read.get("items") or [] if i.get("name")]
+    total = read.get("total") or sum(i.get("amount") or 0 for i in lines)
+    foods = [{"name": i["name"].lower(), "brand": i["name"].lower(), "quantity": i.get("quantity") or 1,
+              "unit": "serving"} for i in lines if i.get("is_food")]
+    if not foods and not total:
+        return False
+    find_foods(foods)
+    for item in foods:  # "1 masala dosa" on a bill is a piece, "1 dal" is a serving
+        units = food.units_for(item["food"])
+        item["unit"] = next(u for u in ("piece", "cup", "pack", "serving", *units) if u in units)
+    state.language, state.aloud = "en-IN", False
+    shop = read.get("shop") or "Bill"
+    if state.mode == BOTH and not foods:
+        state.mode = MONEY
+    start_draft(shop, {"items": foods, "total_price_inr": total})
+    state.category = "Food" if foods else guess_category(f"{shop}: " + ", ".join(i["name"] for i in lines))
+    return True
+
+
+def check_packet():
+    """The packet that was read, to correct before it's used."""
+    packet = state.packet
+    with st.form("packet_form", border=False):
+        name = st.text_input("Name", packet["name"], key="packet-name")
+        pack_g = st.number_input("Pack weight (g)", min_value=0.0, format="%g", value=packet["pack_g"], key="packet-g",
+                                 placeholder="Not known")
+        st.caption("Nutrition for 100 g")
+        values = {}
+        with st.grid(2, min_column_width=110, gap="small"):
+            for field, label in MACROS.items():
+                values[field] = st.number_input(label, min_value=0.0, format="%g", value=packet[field],
+                                                key=f"packet-{field}", placeholder="Not known")
+        use = st.form_submit_button("Use this food", type="primary", width="stretch", key="go-packet")
+    if not use:
+        return
+    if not name.strip() or values["kcal"] is None:
+        st.error("Add a name and the calories.")
+        return
+    packet.update(values, name=name.strip(), pack_g=pack_g or None)
+    storage.save_packet(visitor, packet)
+    for key in ("packet", "packets"):  # the list is read again with this one in it
+        state.pop(key, None)
+    saved = next(p for p in own_packets().values() if p["name"] == packet["name"])
+    state.language, state.aloud = "en-IN", False
+    start_draft(packet["name"], {"total_price_inr": 0, "items": [
+        {"name": packet["name"], "food": saved, "options": [saved], "quantity": None, "unit": "pack"}]})
+    state.category = "Food"
+    st.rerun()
+
+
 def show_ai_page():
+    if "clip" in state:
+        state.turn += 1  # listen again, whatever comes of this
+        hear(state.pop("clip"))
     if "pending" in state:
         with st.spinner("Reading your entry…"):
-            read_entry(state.pop("pending"))
-    if "draft" in state:
+            text = state.pop("pending")
+            if state.get("hands_free") and re.fullmatch(r"(stop|band karo|बंद करो|बस)[.।!]?", text.strip(), re.I):
+                set_hands_free(False)
+                st.rerun()
+            if "draft" in state:
+                take_answer(text)
+            else:
+                read_entry(text)
+    if "draft" in state and not state.draft.get("again"):
         with st.container(key="draft"):
             return show_draft()
+    if "draft" in state:
+        edit_and_log()
     show_added()
     show_composer()
     show_common()
@@ -899,14 +1307,23 @@ def show_ai_page():
 
 # ---- Money page ----
 
-def show_week(rows):
-    """A bar for each of the last 7 days. rows: [(day, rupees)]"""
+def by_day(entries, value):
+    """[(day, total)] for the last 7 days. value: what to add up from one entry"""
+    today, totals = ist_today(), Counter()
+    for entry in entries:
+        totals[made_at(entry).date()] += value(entry)
+    days = [today - timedelta(days=ago) for ago in range(6, -1, -1)]
+    return [("Today" if day == today else f"{day:%a}", round(totals[day])) for day in days]
+
+
+def show_week(rows, note, show):
+    """A bar for each of the last 7 days. rows: [(day, total)], show: how to write a total"""
     most = max(value for _, value in rows)
     with st.container(key="panel-week"):
-        panel_heading("Last 7 days", f"Most: {rupees(most)}")
+        panel_heading("Last 7 days", note)
         st.html('<ol class="week">' + "".join(
             f'<li><i><u style="height: {100 * value / most if most else 0:.0f}%"></u></i>'
-            f'<b>{rupees(value)}</b>{day}</li>' for day, value in rows) + "</ol>")
+            f'<b>{show(value)}</b>{day}</li>' for day, value in rows) + "</ol>")
 
 
 def use_shortcut(shortcut):
@@ -1003,6 +1420,13 @@ def show_history(expenses, today):
         st.button("Show more", on_click=state.update, args=({"history_shown": shown + 20},))
 
 
+def share_bars(rows):
+    """rows: [(label, value, share of the full bar)]"""
+    st.html('<div class="shares">' + "".join(
+        f'<div><span>{escape(label)}</span><b>{value}</b><i><u style="width: {share:.1%}"></u></i></div>'
+        for label, value, share in rows) + "</div>")
+
+
 def show_categories(expenses):
     totals = Counter()
     for entry in expenses:
@@ -1011,10 +1435,8 @@ def show_categories(expenses):
         return
     with st.container(key="panel-categories"):
         panel_heading("Where it went", f"{ist_today():%B}")
-        st.html('<div class="shares">' + "".join(
-            f'<div><span>{category}</span><b>{rupees(total)}</b>'
-            f'<i><u style="width: {total / spent(expenses):.1%}"></u></i></div>'
-            for category, total in totals.most_common() if total) + "</div>")
+        share_bars([(category, rupees(total), total / spent(expenses))
+                    for category, total in totals.most_common() if total])
 
 
 def show_money_page():
@@ -1022,21 +1444,18 @@ def show_money_page():
     expenses = [e for e in storage.entries_since(visitor, datetime.min.replace(year=2000, tzinfo=IST))
                 if e["kind"] != "calories"]
     month = [e for e in expenses if made_at(e).date() >= today.replace(day=1)]
-    by_day = Counter()
-    for entry in expenses:
-        by_day[made_at(entry).date()] += entry["total_price_inr"]
-    days = [today - timedelta(days=ago) for ago in range(6, -1, -1)]
-    rows = [("Today" if day == today else f"{day:%a}", round(by_day[day])) for day in days]
+    rows = by_day(expenses, lambda entry: entry["total_price_inr"])
     week = sum(value for _, value in rows)
     page_heading("Money", "Add purchase", ":material/add:", add_purchase)
     show_added()
-    totals_strip([(f"{today:%B}", rupees(round(spent(month))), count(len(month), "purchase")),
+    totals_strip([with_goal(f"{today:%B}", rupees(round(spent(month))), count(len(month), "purchase"), spent(month),
+                            storage.goals(visitor)["budget_inr"], lambda value: rupees(round(value))),
                   ("Today", rupees(rows[-1][1]), count(sum(made_at(e).date() == today for e in month), "purchase")),
                   ("Last 7 days", rupees(week), f"Most on {max(rows, key=lambda row: row[1])[0]}" if week else ""),
                   ("A day, on average", rupees(round(week / 7)), "Last 7 days")])
     left, right = st.columns([3, 2], gap="small")
     with left:
-        show_week(rows)
+        show_week(rows, f"Most: {rupees(max(value for _, value in rows))}", rupees)
     with right:
         show_shortcuts()
     left, right = st.columns([3, 2], gap="small")
@@ -1078,7 +1497,9 @@ def show_food_page():
     foods = [(e, i) for e in entries for i in e["items"]]
     eaten = [i for _, i in foods]
     macros = {"Protein": "protein_g", "Carbs": "carbs_g", "Fat": "fat_g"}
-    totals_strip([("Calories", f"{total_of(eaten, 'kcal'):,.0f}", count(len(eaten), "food")),
+    kcal = total_of(eaten, "kcal")
+    totals_strip([with_goal("Calories", kcal_text(kcal), count(len(eaten), "food"), kcal, storage.goals(visitor)["kcal"],
+                            kcal_text),
                   *((name, f"{total_of(eaten, f):.0f} g", macro_share(eaten, f)) for name, f in macros.items())])
     if any(total_of(eaten, f) for f in macros.values()):
         st.html('<div class="macros">' + "".join(
@@ -1095,6 +1516,27 @@ def show_food_page():
         with column:
             for meal in meals:
                 show_meal(meal, [(e, i) for e, i in reversed(foods) if i["meal"] == meal], day == today)
+
+
+    show_food_insights()
+
+
+def show_food_insights():
+    entries = entries_from(ist_today() - timedelta(days=29))
+    if not any(e["items"] for e in entries):
+        return
+    left, right = st.columns(2, gap="small")
+    with left:
+        rows = by_day(entries, lambda entry: total_of(entry["items"], "kcal"))
+        logged = [value for _, value in rows if value]
+        show_week(rows, f"{sum(logged) / len(logged):,.0f} kcal a day" if logged else "", kcal_text)
+    value = insights.protein_for_money(entries)
+    if value:
+        protein, kcal, ranked = value
+        with right, st.container(key="panel-value"):
+            panel_heading("Protein for your money", "Last 30 days")
+            st.markdown(f"₹10 spent on food got you **{protein:.1f} g of protein** and {kcal:.0f} kcal.")
+            share_bars([(name, f"{each:.1f} g per ₹10", each / (ranked[0][1] or 1)) for name, each in ranked[:5]])
 
 
 def show_meal(meal, eaten, can_add):
@@ -1123,15 +1565,13 @@ def page_changed():
 
 
 visitor = visitor_id()
-if state.pop("finished", False):
-    close_draft()
 if "page" not in state:  # a refresh stays on the same page
     state.page = st.query_params.get("page") if st.query_params.get("page") in PAGES else "AI"
 with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", wrap=False,
                   key="top"):
     st.markdown("**Food + expense tracker**", width="content")
-    page = st.segmented_control("Page", PAGES, key="page", required=True, on_change=page_changed,
-                                label_visibility="collapsed")
+    page = st.segmented_control("Page", list(PAGES), format_func=lambda name: f"{PAGES[name]} {name}", key="page",
+                                required=True, on_change=page_changed, label_visibility="collapsed")
     today_so_far = entries_from(ist_today())
     st.html(f'<p class="so-far" title="Today so far"><span>'
             f'{total_of([i for e in today_so_far for i in e["items"]], "kcal"):,.0f} kcal</span>'
@@ -1141,6 +1581,7 @@ if "saved" in state:
     st.toast(state.pop("saved"), icon=":material/check_circle:")
 if "draft" in state and ("opened" in state or page != "AI"):
     keep_draft()
+hands_free_slot = st.container()
 with st.container(key=f"page-{'narrow' if 'opened' in state else page.lower()}"):
     if "opened" in state:
         for key in ("food_day", "history_period", "history_category"):
@@ -1161,3 +1602,5 @@ with st.container(key=f"page-{'narrow' if 'opened' in state else page.lower()}")
 sync_browser_copy()
 if page == "AI" and "opened" not in state:
     play_reply(reply_slot)
+    if state.get("hands_free"):
+        show_hands_free(hands_free_slot)

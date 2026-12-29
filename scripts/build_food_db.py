@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from our_foods import ALIASES, BASICS, IFCT_FOODS, INGREDIENTS, RECIPES
+from our_foods import ALIASES, BASICS, IFCT_FOODS, INGREDIENTS, RECIPES, REGIONAL_NAMES
 
 ROOT = Path(__file__).resolve().parent.parent
 KATORI = ROOT / "sources" / "katori" / "katori-indian-food-dataset.csv"
@@ -276,7 +276,8 @@ def main():
     columns = f"""id integer primary key, name text, brand text, category text,
         serving_unit text, serving_g real, piece_g real, pack_g real, price_inr real,
         {", ".join(f"{n} real" for n in NUTRIENTS)},
-        source text, confidence text, flagged integer not null default 0"""
+        source text, confidence text, flagged integer not null default 0,
+        version_of text"""  # the plain dish that a restaurant or dhaba version belongs to
     # Open Food Facts stays in its own table because of its licence (ODbL).
     con.executescript(f"""
         create table foods ({columns});
@@ -285,6 +286,13 @@ def main():
         create table portions (food_word text, unit text, grams real, primary key (food_word, unit));
     """)
     con.executemany("insert into portions values (?,?,?)", PORTIONS)
+
+    def add_names(names):
+        for name, others in names.items():
+            row = con.execute("select food_id from aliases where alias = ?", (name,)).fetchone()
+            if row is None:
+                raise SystemExit(f"Alias target not in database: {name}")
+            con.executemany("insert or replace into aliases values (?,?)", [(a, row[0]) for a in others])
 
     def add(name, values, source, confidence, flagged=False, category="DISH", table="foods", **more):
         row = {"name": name, "category": category, "source": source, "confidence": confidence,
@@ -296,14 +304,15 @@ def main():
 
     with open(KATORI, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f):
-            if r["preparation"] != "home":  # restaurant versions come later
-                continue
+            made = r["preparation"]
+            name = r["dish"] if made == "home" else f"{r['dish']} ({made})"
             unit, grams = serving_unit(r["serving"]), float(r["serving_g"])
             if r["dish"] == "Idli":  # its serving is two idlis
                 grams = 50
-            add(r["dish"], {n: float(r[f"{n}_per_100g"]) for n in MACROS}, "Katori (CC BY 4.0)",
+            add(name, {n: float(r[f"{n}_per_100g"]) for n in MACROS}, "Katori (CC BY 4.0)",
                 r["confidence"], serving_unit=unit, serving_g=grams,
-                piece_g=grams if unit == "piece" else PIECE_GRAMS.get(r["dish"]))
+                piece_g=grams if unit == "piece" else PIECE_GRAMS.get(r["dish"]),
+                version_of=None if made == "home" else r["dish"])
 
     for name, grams, kcal, protein, price in EXTRA_PACKAGED:
         add(name, {"kcal": kcal, "protein_g": protein}, "Product listing", "low",
@@ -336,16 +345,12 @@ def main():
         add(name, values, "Open Food Facts (ODbL)", "medium", category=kind, table="open_food_facts",
             brand=brand, pack_g=pack)
 
-    for name, others in ALIASES.items():
-        row = con.execute("select food_id from aliases where alias = ?", (name,)).fetchone()
-        if row is None:
-            raise SystemExit(f"Alias target not in database: {name}")
-        con.executemany("insert or replace into aliases values (?,?)", [(a, row[0]) for a in others])
-
+    add_names(ALIASES)
     for name, _, flagged in indb:  # the names inside INDB's brackets, unless something else has them
         if not flagged:
             food_id = con.execute("select id from foods where name = ? and source = 'INDB'", (name,)).fetchone()[0]
             con.executemany("insert or ignore into aliases values (?,?)", [(a, food_id) for a in other_names(name)])
+    add_names(REGIONAL_NAMES)
 
     con.commit()
     for source, total, flagged in con.execute(

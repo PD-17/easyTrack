@@ -1,4 +1,5 @@
 """Save, read and change entries in data/entries.db, a local file that Git ignores."""
+import json
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
@@ -9,6 +10,8 @@ ITEM_FIELDS = ("name", "quantity", "unit", "grams", "kcal", "protein_g", "carbs_
                "source", "confidence", "meal", "estimated")
 ENTRY_FIELDS = ("created_at", "raw_text", "total_price_inr", "kind", "category")
 SHORTCUT_FIELDS = ("name", "price_inr", "category")
+PACKET_FIELDS = ("name", "brand", "pack_g", "kcal", "protein_g", "carbs_g", "fat_g", "sat_fat_g", "trans_fat_g",
+                 "sugar_g", "fibre_g", "sodium_mg")
 NUMBERS = {"quantity", "grams", "kcal", "protein_g", "carbs_g", "fat_g", "estimated"}
 MOST_ENTRIES = 5000  # that a browser's copy can put back
 # Columns added after the first version, so older files keep working.
@@ -30,6 +33,9 @@ def _connect():
             source text, confidence text);
         create table if not exists shortcuts (id integer primary key, visitor_id text not null,
             name text not null, price_inr real not null, category text not null);
+        create table if not exists goals (visitor_id text primary key, kcal real, budget_inr real);
+        create table if not exists packets (
+            visitor_id text not null, name text not null, packet text not null, primary key (visitor_id, name));
     """)
     for table, columns in NEW_COLUMNS.items():
         have = {row["name"] for row in con.execute(f"pragma table_info({table})")}
@@ -85,20 +91,52 @@ def delete_shortcut(visitor, shortcut_id):
         con.execute("delete from shortcuts where id = ? and visitor_id = ?", (shortcut_id, visitor))
 
 
+def goals(visitor):
+    """{"kcal", "budget_inr"}: calories a day and rupees a month. None means no goal."""
+    with closing(_connect()) as con:
+        row = con.execute("select kcal, budget_inr from goals where visitor_id = ?", (visitor,)).fetchone()
+    return dict(row) if row else {"kcal": None, "budget_inr": None}
+
+
+def set_goals(visitor, kcal, budget):
+    with closing(_connect()) as con, con:
+        con.execute("insert or replace into goals (visitor_id, kcal, budget_inr) values (?,?,?)",
+                    (visitor, kcal or None, budget or None))
+
+
+def packets(visitor):
+    """Packets this user added from a label or barcode, newest first."""
+    with closing(_connect()) as con:
+        return [json.loads(row["packet"]) for row in con.execute(
+            "select packet from packets where visitor_id = ? order by rowid desc", (visitor,))]
+
+
+def _insert_packet(con, visitor, packet):
+    clean = {f: None if packet.get(f) is None else str(packet[f])[:200] if f in ("name", "brand") else float(packet[f])
+             for f in PACKET_FIELDS}
+    con.execute("insert or replace into packets values (?,?,?)", (visitor, clean["name"], json.dumps(clean)))
+
+
+def save_packet(visitor, packet):
+    with closing(_connect()) as con, con:
+        _insert_packet(con, visitor, packet)
+
+
 def has_data(visitor):
     with closing(_connect()) as con:
-        return con.execute("select 1 from entries where visitor_id = ? union select 1 from shortcuts where visitor_id = ?",
-                           (visitor, visitor)).fetchone() is not None
+        return any(con.execute(f"select 1 from {table} where visitor_id = ?", (visitor,)).fetchone()
+                   for table in ("entries", "shortcuts", "goals", "packets"))
 
 
 def copy_data(visitor):
-    """Every entry and shortcut as plain data, for the copy kept in the user's browser."""
+    """Every entry, shortcut, goal and packet as plain data, for the copy kept in the user's browser."""
     with closing(_connect()) as con:
         entries = _with_items(con, con.execute(
             "select * from entries where visitor_id = ? order by created_at", (visitor,)))
     return {"entries": [{**{f: e[f] for f in ENTRY_FIELDS},
                          "items": [{f: i[f] for f in ITEM_FIELDS} for i in e["items"]]} for e in entries],
-            "shortcuts": [{f: s[f] for f in SHORTCUT_FIELDS} for s in shortcuts(visitor)]}
+            "shortcuts": [{f: s[f] for f in SHORTCUT_FIELDS} for s in shortcuts(visitor)],
+            "goals": goals(visitor), "packets": packets(visitor)}
 
 
 def restore_data(visitor, kept):
@@ -110,6 +148,11 @@ def restore_data(visitor, kept):
         con.executemany("insert into shortcuts (visitor_id, name, price_inr, category) values (?,?,?,?)",
                         [(visitor, str(s["name"])[:200], float(s["price_inr"]), str(s["category"])[:50])
                          for s in kept["shortcuts"][:100]])
+        for packet in reversed(kept.get("packets", [])[:200]):
+            _insert_packet(con, visitor, packet)
+        if kept.get("goals"):
+            con.execute("insert or replace into goals (visitor_id, kcal, budget_inr) values (?,?,?)",
+                        (visitor, *(float(kept["goals"][g]) if kept["goals"][g] else None for g in ("kcal", "budget_inr"))))
         for e in kept["entries"][:MOST_ENTRIES]:
             made = datetime.fromisoformat(e["created_at"]).astimezone(timezone.utc).isoformat()
             kind = e["kind"] if e["kind"] in ("both", "calories", "money") else "both"

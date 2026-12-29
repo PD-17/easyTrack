@@ -58,6 +58,16 @@ def label_of(food):
     return _labels()[food["id"]]
 
 
+def versions(food):
+    """How this dish can be made: {"Home": food, "Restaurant": food, "Dhaba": food}, or {} if there's only one."""
+    if not food:
+        return {}
+    plain = food["version_of"] or food["name"]
+    found = {"Home" if not f["version_of"] else f["name"].rsplit("(", 1)[1].rstrip(")").capitalize(): f
+             for f in _load()[0] if f["source"] == food["source"] and plain in (f["version_of"], f["name"])}
+    return found if len(found) > 1 else {}
+
+
 def is_packaged(food):
     return food["category"] != "DISH"
 
@@ -103,7 +113,7 @@ def candidates(name, brand="", limit=15):
         return []
     found = []
     for food in _load()[0]:
-        if is_packaged(food) and not _brand_named(food, brand):
+        if food["version_of"] or (is_packaged(food) and not _brand_named(food, brand)):
             continue
         words = food["words"]
         if "zero sugar" in food["name"].lower() and "zero" not in wanted:

@@ -2,6 +2,7 @@
 import base64
 import json
 import re
+import time
 
 import streamlit as st
 from sarvamai import SarvamAI
@@ -94,6 +95,12 @@ def transcribe(audio_bytes, language):
         model="saaras:v4", mode="transcribe", language_code=language,
         keyterms=KEYTERMS)
     return result.transcript, result.language_code or language
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def translate(text, source, target):
+    return client().text.translate(input=text[:1900], source_language_code=source, target_language_code=target,
+                                   model="sarvam-translate:v1").translated_text
 
 
 def speak(text, language):
@@ -213,3 +220,92 @@ def parse(text):
                 data["total_price_inr"] = max(data["total_price_inr"], added)  # it may have left this out
     data["total_price_inr"] = total_price(data)
     return data
+
+
+# ---- Answers to the app's questions ----
+
+ANSWER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "answer": {"type": "string", "enum": ["yes", "no", "details", "unclear"]},
+        "amounts": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"food": {"type": "integer"}, "quantity": {"type": "number"},
+                           "unit": {"type": "string", "enum": ["same", *UNITS]}},
+            "required": ["food", "quantity", "unit"], "additionalProperties": False}},
+        "price_inr": {"type": "number"},
+    },
+    "required": ["answer", "amounts", "price_inr"],
+    "additionalProperties": False,
+}
+
+ANSWER_PROMPT = """A food and expense diary asked its user a question. Turn the user's answer, in any Indian language, into JSON.
+- answer: "details" if they give or correct an amount or a price, even after a "no". "yes" if they only agree or say to save it: haan, ha, ho, aamaam, avunu, howdu, save karo, ok. "no" if they only refuse: nahi, na, illa, mat karo, cancel. Otherwise "unclear".
+- amounts: one for each food whose amount they give. food is its number in the list. quantity as a number: "do" is 2, "aadha" is 0.5. unit is "same" unless they name another one, and "gram" for a weight. [] if they give none.
+- price_inr: the price they give, in rupees: "chaalis" is 40, "dedh sau" is 150, "free" is 0. Use -1 if they give none.
+A bare number answers the question that was asked."""
+
+ASKED = {"amount": 'How much "{name}" did you have?', "price": "How much did it cost?", "save": "Shall I save it?"}
+
+
+def understand(text, asked, name, foods):
+    """What an answer means: {"answer", "amounts", "price_inr"}. asked: a key of ASKED, foods: their names in order"""
+    listed = "\n".join(f"{n}. {food}" for n, food in enumerate(foods, 1)) or "none"
+    examples = [("How much did it cost?", "चालीस", {"answer": "details", "amounts": [], "price_inr": 40}),
+                ('How much "samosa" did you have?', "teen", {
+                    "answer": "details", "amounts": [{"food": 1, "quantity": 3, "unit": "same"}], "price_inr": -1}),
+                ("Shall I save it?", "haan kar do", {"answer": "yes", "amounts": [], "price_inr": -1})]
+    messages = [{"role": "system", "content": ANSWER_PROMPT}]
+    for question, said, meaning in examples:
+        messages += [{"role": "user", "content": f"Foods:\n1. samosa\nQuestion: {question}\nAnswer: {said}"},
+                     {"role": "assistant", "content": json.dumps(meaning)}]
+    messages.append({"role": "user", "content":
+                     f"Foods:\n{listed}\nQuestion: {ASKED[asked].format(name=name)}\nAnswer: {text}"})
+    response = client().chat.completions(
+        model="sarvam-105b", messages=messages, temperature=0, reasoning_effort=None, max_tokens=400,
+        response_format={"type": "json_schema", "json_schema": {
+            "name": "answer", "strict": True, "schema": ANSWER_SCHEMA}})
+    return json.loads(response.choices[0].message.content)
+
+
+# ---- Photos ----
+
+def _fields(**fields):
+    return {"type": "object", "properties": {
+        name: {"type": kind, "description": about} for name, (kind, about) in fields.items()}}
+
+
+PHOTOS = {
+    "Bill": {"type": "object", "properties": {
+        "shop": {"type": "string", "description": "Name of the shop or restaurant"},
+        "items": {"type": "array", "description": "Every line that was bought. Leave out taxes, charges and totals.",
+                  "items": _fields(
+                      name=("string", "What was bought, in English letters"),
+                      quantity=("number", "How many"),
+                      amount=("number", "Price of this line in rupees"),
+                      is_food=("boolean", "True for food and drink"))},
+        "total": {"type": "number", "description": "Final amount paid in rupees, after taxes and discounts"}}},
+    "Packet label": _fields(
+        brand=("string", "Brand on the packet"), product_name=("string", "Name of the product"),
+        net_weight=("string", "Net weight or net quantity of the packet, with its unit, such as 30 g"),
+        values_are_for=("string", "The amount the nutrition values below are for, with its unit: 100 g, or the serving size"),
+        kcal=("number", "Energy in kcal"), protein_g=("number", "Protein in g"),
+        carbs_g=("number", "Total carbohydrate in g"), fat_g=("number", "Total fat in g"),
+        sat_fat_g=("number", "Saturated fat in g"), trans_fat_g=("number", "Trans fat in g"),
+        sugar_g=("number", "Total sugars in g"), fibre_g=("number", "Dietary fibre in g"),
+        sodium_mg=("number", "Sodium in mg")),
+    "Barcode": _fields(barcode=("string", "The digits printed under the barcode, all of them, without spaces")),
+}
+
+
+def read_photo(photo, file_type, kind):
+    """What Sarvam Document AI finds in a photo. kind: a key of PHOTOS. Missing values are None."""
+    jobs = client().doc_ai
+    job = jobs.extract(file=[("photo." + file_type.split("/")[-1], photo, file_type)], schema=json.dumps(PHOTOS[kind]),
+                       language="en-IN")
+    give_up = time.monotonic() + 90
+    while (status := jobs.get_status(job_id=job.job_id).status) not in ("completed", "partially_completed"):
+        if status in ("failed", "rejected") or time.monotonic() > give_up:
+            raise RuntimeError(f"photo job {status}")
+        time.sleep(1)
+    return jobs.get_results(job_id=job.job_id).result
