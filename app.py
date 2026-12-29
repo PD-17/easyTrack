@@ -126,10 +126,15 @@ def reply(part, **values):
     return replies.reply(state.language, part, **values)
 
 
+def speaks():
+    """Whether to answer aloud: only when the last message was spoken, or in hands-free."""
+    return state.speak_replies and bool(state.get("aloud") or state.get("hands_free"))
+
+
 def say(text):
-    """Answer a spoken entry once the screen is ready. state.language is what the user speaks or types in."""
+    """Speak this once the screen is ready, if replies are spoken now. state.language is what the user speaks or types in."""
     state.pop("voice", None)
-    if state.aloud and state.speak_replies:
+    if speaks():
         state.to_say = text
 
 
@@ -244,7 +249,7 @@ def read_entry(text):
         if parsed["items"] or state.mode == MONEY:
             start_draft(text, parsed)
             state.category = "Food" if is_food else guess_category(known)
-            if state.aloud:
+            if speaks():
                 said = [line for who, line in state.draft["talk"] if who == "app"]
                 say(" ".join([reply("heard", text=text.strip(" .।")), *said, question()]))
             return
@@ -349,7 +354,7 @@ def usual_meal():
 
 def start_draft(text, parsed):
     state.draft = {"id": uuid.uuid4().hex, "text": text, "items": [], "price_suggested": False, "talk": [("me", text)],
-                   "refused": False, "no_price": False}
+                   "refused": False, "no_price": False, "heard": bool(state.get("aloud"))}
     state.price = float(parsed["total_price_inr"]) or None
     state.spent_on = re.sub(r"\W*(rs\.?|₹)?\s*\d[\d,.]*\s*(rs\.?|rupees|rupaye|रुपये)?\W*$", "", text, flags=re.I) or text
     state.meal = state.pop("add_meal", None) or usual_meal()
@@ -481,7 +486,7 @@ def take_answer(text):
 
 def refuse_draft():
     state.draft["talk"] += [("app", question()), ("me", "No")]
-    state.draft["refused"] = True
+    state.draft["refused"], state.aloud = True, False
     say(question())
 
 
@@ -495,7 +500,7 @@ def show_talk():
         if next_question()[0] == "save":
             refused = state.draft["refused"]
             with st.container(horizontal=True, gap="small"):
-                st.button("Save as it is" if refused else "Yes, save", icon=":material/check:", key="yes-save", on_click=save_draft)
+                st.button("Save as it is" if refused else "Yes, save", icon=":material/check:", key="yes-save", on_click=save_by_hand)
                 if refused:
                     st.button("Discard entry", icon=":material/delete:", key="drop-entry", on_click=close_draft)
                 else:
@@ -503,7 +508,7 @@ def show_talk():
     if sent and sent.audio:
         hear(sent.audio.getvalue())
     elif sent and sent.text.strip():
-        state.pending = sent.text.strip()
+        state.pending, state.aloud = sent.text.strip(), False
         st.rerun()
 
 
@@ -721,12 +726,13 @@ def missing_details():
 
 
 def keep_draft():
-    """Streamlit forgets fields that aren't on the screen, so hold on to them while something else is open."""
+    """Streamlit forgets fields that aren't on the screen, so hold on to them: on another page, or when logging only one side."""
     fields = ["price", "meal", "spent_on", "category"]
     for item in state.draft["items"]:
         fields += [f"{f}-{item['key']}" for f in ("food", "quantity", "unit", "grams", *MACROS)]
     for field in fields:
-        state[field] = state[field]
+        if field in state:
+            state[field] = state[field]
 
 
 def save_draft():
@@ -755,6 +761,11 @@ def save_draft():
         state.say_totals = True
     close_draft()
     return True
+
+
+def save_by_hand():
+    state.aloud = False  # a tapped button gets no spoken reply
+    save_draft()
 
 
 def close_draft(text=""):
@@ -865,7 +876,7 @@ def composer_settings():
 
 def hear(clip):
     """Turn a recording into the next entry, or into an answer if there's a draft. A short answer keeps its language."""
-    answering = "draft" in state and state.aloud
+    answering = "draft" in state and state.draft["heard"]
     try:
         with st.spinner("Listening…"):
             heard, spoken = ai.transcribe(clip, state.language if answering else LANGUAGES[state.speaking])
@@ -875,6 +886,8 @@ def hear(clip):
         return
     if heard.strip():
         state.pending, state.aloud = heard.strip(), True
+        if "draft" in state:
+            state.draft["heard"] = True
         if not answering:
             state.language = spoken if spoken in LANGUAGES.values() and spoken != "unknown" else "en-IN"
         st.rerun()
@@ -1008,7 +1021,7 @@ def show_draft_form():
                 st.caption("Enter 0 if it was free." if state.mode == MONEY else
                            "Leave this empty to log only the calories.")
         st.button("Save entry", type="primary", icon=":material/check:", width="stretch", key="go-save-entry",
-                  on_click=save_draft)
+                  on_click=save_by_hand)
         if "problem" in state:
             st.error(state.pop("problem"))
         with st.container(horizontal=True, horizontal_alignment="center"):
@@ -1413,7 +1426,7 @@ def show_today():
     if TRACKS == BOTH:  # the two most useful of each
         eaten, bought = eaten[:2], [bought[0], bought[1] if GOALS["budget_inr"] else ("Last 7 days", rupees(week), f"{rupees(round(week / 7))} a day")]
     totals_strip((eaten if TRACKS != MONEY else []) + (bought if TRACKS != CALORIES else []))
-    if state.pop("say_totals", False) and state.get("aloud"):
+    if state.pop("say_totals", False) and speaks():
         part = {BOTH: "day", CALORIES: "day_kcal", MONEY: "day_spent"}[TRACKS]
         say(reply(part, kcal=float(kcal), spent=float(spent(entries))))
     return slot
@@ -1891,7 +1904,7 @@ with st.container(horizontal=True, horizontal_alignment="distribute", vertical_a
 st.query_params["page"] = page
 if "saved" in state:
     st.toast(state.pop("saved"), icon=":material/check_circle:")
-if "draft" in state and ("opened" in state or page != "AI"):
+if "draft" in state:
     keep_draft()
 if DEMO:
     with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", wrap=False, key="demo-bar"):
