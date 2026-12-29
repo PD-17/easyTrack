@@ -10,7 +10,9 @@ from sarvamai import SarvamAI
 
 # Words Saaras should listen for. Add dishes and brands it gets wrong (50 at most).
 KEYTERMS = ["samosa", "chai", "roti", "chole", "dal", "idli", "dosa", "poha", "pani puri",
-            "Balaji Masala Masti", "Tomato Twist", "Theatre Project"]
+            "Balaji Masala Masti", "Tomato Twist", "Theatre Project", "Too Yumm", "karare", "chilli achari", "Kurkure",
+            "Lay's", "Bingo Mad Angles", "Uncle Chipps", "Haldiram's", "Maggi", "Parle-G", "Hide & Seek", "Oreo",
+            "Dairy Milk", "Frooti", "Maaza", "Thums Up", "Amul Kool", "Yoga Bar"]
 
 # Bulbul voices that suit a language. The default voice speaks all 11.
 VOICE = "shubh_enhi_ads"
@@ -48,7 +50,7 @@ SCHEMA = {
 PROMPT = """You turn a food diary entry, in any Indian language, into JSON. Entries are often typed quickly, with no grammar.
 - items: one item for every separate food. Split foods joined by "and", "with", "aur" or just a space: "dal chawal" is dal and rice, "roti sabzi" is roti and sabzi, "pasta with fries" is pasta and french fries. Keep a dish that has one name together: chole bhature, pav bhaji, vada pav, pani puri, masala dosa.
 - name: the common dish name in English letters, singular, lowercase: samosa, chai, roti, chana masala. Keep brand names in it.
-- brand: the company or branded product they named, such as "maggi", "lays", "kurkure", "parle-g", "amul", "burger king". Use "" for plain foods such as chips, noodles, biscuit, cookie, cold drink or paneer. Never guess a brand.
+- brand: the company or branded product they named, such as "maggi", "lays", "kurkure", "parle-g", "amul", "frooti", "burger king". It is often the whole name: for "1 pack oreo", name and brand are both "oreo". Use "" for plain foods such as chips, noodles, biscuit, cookie, cold drink or paneer. Never guess a brand.
 - amount_said: copy the words that give this item's amount: "2", "ek", "a bowl", "aadha plate", "x3", "100g". Use "" if they gave no amount for it. A price is not an amount.
 - quantity: amount_said as a number. "ek", "a" and "one" are 1, "do" is 2, "aadha" is 0.5, "100g" is 100, "half kg" is 500. Use 1 if amount_said is "".
 - unit: "gram" for a weight. If they say plate (प्लेट), katori (कटोरी), bowl, glass, cup or pack, keep it. Otherwise use "piece" for countable food, "cup" for tea and coffee, "pack" for packets, "serving" for the rest.
@@ -111,7 +113,8 @@ def transcribe(audio_bytes, language):
         file=("entry.wav", audio_bytes, "audio/wav"),
         model="saaras:v4", mode="transcribe", language_code=language,
         keyterms=KEYTERMS)
-    return result.transcript, result.language_code or language
+    heard = re.sub(r"\b2 ?m\b(?= pack)", "Too Yumm", result.transcript, flags=re.I)  # what "Too Yumm packet" can sound like
+    return heard, result.language_code or language
 
 
 @st.cache_data(show_spinner=False, max_entries=500)
@@ -226,6 +229,9 @@ def parse(text):
     except json.JSONDecodeError:  # now and then the model never finishes its JSON
         data = _ask(text)
     data["items"] = [_tidy(i) for i in data["items"] if i["name"].strip()]
+    for item in data["items"]:
+        for field in ("name", "brand"):  # food.db spells it "Too Yumm"
+            item[field] = re.sub(r"\bto+ yum+\b", "too yumm", item[field], flags=re.I)
     if any(i["price_inr"] for i in data["items"]):  # only when prices are given food by food
         numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
         for item in data["items"]:

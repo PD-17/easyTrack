@@ -1,5 +1,6 @@
 import csv
 import io
+import logging
 import re
 import uuid
 from collections import Counter
@@ -65,8 +66,8 @@ PHOTO_KINDS = ["Bill", "Packet label", "Barcode"]
 
 st.set_page_config(page_title="Food + expense tracker", page_icon=":material/restaurant:", layout="wide")
 st.html(Path(__file__).with_name("style.css"))
-if ".streamlit.app" in (st.context.url or ""):  # Streamlit's own badge sits over the right end of the phone tabs
-    st.html("<style>@media (max-width: 640px) { .st-key-page { padding-right: 7.75rem !important; } }</style>")
+# Our threads only call Sarvam and the web search, never the page, so Streamlit's warning about them doesn't apply
+logging.getLogger("streamlit.runtime.scriptrunner_utils.script_run_context").setLevel(logging.ERROR)
 state = st.session_state
 state.speak_replies = state.get("speak_replies", True)
 state.speaking = state.get("speaking") or "Detect for me"
@@ -359,7 +360,7 @@ def start_draft(text, parsed):
     suggest_price()
     look_online()
     kcal = draft_kcal()
-    if state.draft["price_suggested"] == "web":  # say it, so someone who is only listening can correct it
+    if state.draft["price_suggested"]:  # say it, so someone who is only listening can correct it
         app_says(reply("total", kcal=kcal, price=state.price) if kcal else reply("price", price=state.price))
     else:
         app_says(reply("kcal", kcal=kcal) if kcal else "")
@@ -436,6 +437,14 @@ def take_answer(text):
         print("answer failed:", repr(error))
         meant = {"answer": "unclear", "amounts": [], "price_inr": -1}
     changes = [a for a in meant["amounts"] if 0 < a["food"] <= len(items) and a["quantity"] > 0]
+    if draft["refused"] and not changes and meant["price_inr"] < 0:  # they were asked what to change
+        if meant["answer"] == "no":
+            state.notice = "Okay, that entry wasn't saved."
+            return close_draft()
+        if meant["answer"] != "yes" and len(items) == 1:  # another food, so read it as the entry, for the same price
+            paid = f" {state.price:g} rs" if state.price and not draft["price_suggested"] else ""
+            return read_entry(text + paid)
+    amounts = []
     for change in changes:
         key = items[change["food"] - 1]["key"]
         state[f"quantity-{key}"] = float(change["quantity"])
@@ -443,6 +452,7 @@ def take_answer(text):
         if change["unit"] != "same":
             state[f"unit-{key}"] = draft_item(key)["unit"] = change["unit"]
         update_weight(key)
+        amounts.append(f"{amount(state[f'quantity-{key}'], state[f'unit-{key}'])}, {item_name(draft_item(key))}.")
     if changes:
         suggest_price()
     if meant["price_inr"] >= 0 and state.mode != CALORIES:
@@ -464,19 +474,32 @@ def take_answer(text):
         news = reply("kcal", kcal=kcal)
     elif not draft["refused"] and not skipped:
         news = reply("unclear")
+    news = " ".join(filter(None, [*amounts, news]))  # say the amounts back, in case they were misheard
     app_says(news)
     say(" ".join(filter(None, [news, question()])))
+
+
+def refuse_draft():
+    state.draft["talk"] += [("app", question()), ("me", "No")]
+    state.draft["refused"] = True
+    say(question())
 
 
 def show_talk():
     """The entry, the latest answers, the open question, and a box to answer it."""
     with st.container(key="panel-talk"):
         first, *rest = state.draft["talk"]
-        lines = [first, *rest[-3:], ("app", question())]
+        lines = [first, *rest[-4:], ("app", question())]
         st.html('<div class="talk">' + "".join(f'<p class="{who}">{escape(text)}</p>' for who, text in lines) + "</div>")
         sent = st.chat_input("Answer here", key="answer", accept_audio=True, submit_mode="disable")
-        if next_question()[0] == "save" and not state.draft["refused"]:
-            st.button("Yes, save", icon=":material/check:", key="yes-save", on_click=save_draft)
+        if next_question()[0] == "save":
+            refused = state.draft["refused"]
+            with st.container(horizontal=True, gap="small"):
+                st.button("Save as it is" if refused else "Yes, save", icon=":material/check:", key="yes-save", on_click=save_draft)
+                if refused:
+                    st.button("Discard entry", icon=":material/delete:", key="drop-entry", on_click=close_draft)
+                else:
+                    st.button("No", icon=":material/close:", key="no-save", on_click=refuse_draft)
     if sent and sent.audio:
         hear(sent.audio.getvalue())
     elif sent and sent.text.strip():
