@@ -3,6 +3,7 @@ import base64
 import json
 import re
 import time
+import unicodedata
 
 import streamlit as st
 from sarvamai import SarvamAI
@@ -240,7 +241,7 @@ ANSWER_SCHEMA = {
 }
 
 ANSWER_PROMPT = """A food and expense diary asked its user a question. Turn the user's answer, in any Indian language, into JSON.
-- answer: "details" if they give or correct an amount or a price, even after a "no". "yes" if they only agree or say to save it: haan, ha, ho, aamaam, avunu, howdu, save karo, ok. "no" if they only refuse: nahi, na, illa, mat karo, cancel. Otherwise "unclear".
+- answer: "details" if they give or correct an amount or a price, even after a "no". "yes" if they only agree or say to save it: haan, ha, ho, aamaam, avunu, howdu, save karo, ok. "no" if they only refuse, don't know or want to skip it: nahi, na, illa, pata nahi, skip, mat karo, cancel. Otherwise "unclear".
 - amounts: one for each food whose amount they give. food is its number in the list. quantity as a number: "do" is 2, "aadha" is 0.5. unit is "same" unless they name another one, and "gram" for a weight. [] if they give none.
 - price_inr: the price they give, in rupees: "chaalis" is 40, "dedh sau" is 150, "free" is 0. Use -1 if they give none.
 A bare number answers the question that was asked."""
@@ -309,3 +310,89 @@ def read_photo(photo, file_type, kind):
             raise RuntimeError(f"photo job {status}")
         time.sleep(1)
     return jobs.get_results(job_id=job.job_id).result
+
+
+# ---- Questions about the log ----
+
+INTENTS = {"log": "Recording something: it names a food, drink or purchase, often with an amount or a price",
+           "ask": "Asking for information from the diary: how much, how many, how often, which, or what is left "
+                  "(kitna, kitni, kitne, kab)",
+           "suggest": "Asking what to eat next (kya khaun)"}
+
+
+def intent(text):
+    """What a message is for: a key of INTENTS. Anything unclear is something to log."""
+    answer = client().decisions.create(
+        model="sarvam-prism", state=f'A message typed into a food and expense diary app in India: "{text}"',
+        questions={"intent": {"type": "choice", "instructions": "What is this message for?", "criteria": INTENTS}},
+    ).answers["intent"]
+    chance = answer.probabilities
+    return "suggest" if chance["suggest"] >= 0.6 else "ask" if chance["ask"] >= 0.3 else "log"
+
+
+PERIODS = ["today", "yesterday", "this_week", "last_week", "last_7_days", "this_month", "last_month", "last_30_days", "all_time"]
+MEASURES = ["spent", "kcal", "protein_g", "carbs_g", "fat_g", "times"]
+
+QUESTION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "measure": {"type": "string", "enum": MEASURES},
+        "about": {"type": "string"},
+        "category": {"type": "string", "enum": ["any", "Food", "Travel", "Shopping", "Bills", "Fun", "Health", "Other"]},
+        "period": {"type": "string", "enum": PERIODS},
+        "show": {"type": "string", "enum": ["total", "average_per_day", "top_items", "top_day", "left_of_goal", "compare_with_before"]},
+    },
+    "required": ["measure", "about", "category", "period", "show"],
+    "additionalProperties": False,
+}
+
+QUESTION_PROMPT = """Turn a question about someone's food and expense diary, in any Indian language, into a JSON query.
+- measure: "spent" for money, "kcal" for calories, "protein_g", "carbs_g", "fat_g", or "times" for how often.
+- about: the one food or purchase they ask about, in English letters, singular, lowercase, such as "chai", "samosa" or "petrol". "" if they ask about everything or a whole category.
+- category: only if they name a kind of spending: khana or eating out is "Food", auto and travel are "Travel". Otherwise "any".
+- period: "is hafte" is this_week, "aaj" is today, "kal" with the past is yesterday, "is mahine" is this_month. Use last_30_days if they give none.
+- show: "top_items" for what they spend on or eat most, "top_day" for which day was highest, "left_of_goal" for how much is left or whether they are over, "average_per_day", "compare_with_before" for more or less than before, otherwise "total"."""
+
+QUESTION_EXAMPLES = [
+    ("Is hafte chai pe kitna kharcha hua?", ("spent", "chai", "any", "this_week", "total")),
+    ("मैंने इस महीने सबसे ज़्यादा पैसे किस पर खर्च किए?", ("spent", "", "any", "this_month", "top_items")),
+    ("how many calories can I still eat today", ("kcal", "", "any", "today", "left_of_goal")),
+    ("samosa kitni baar khaya", ("times", "samosa", "any", "last_30_days", "total")),
+]
+
+
+def read_question(text):
+    """The question as a query for asklog.look_up."""
+    fields = list(QUESTION_SCHEMA["properties"])
+    messages = [{"role": "system", "content": QUESTION_PROMPT}]
+    for question, query in QUESTION_EXAMPLES:
+        messages += [{"role": "user", "content": question},
+                     {"role": "assistant", "content": json.dumps(dict(zip(fields, query)))}]
+    response = client().chat.completions(
+        model="sarvam-105b", messages=[*messages, {"role": "user", "content": text}], temperature=0,
+        reasoning_effort=None, max_tokens=200,
+        response_format={"type": "json_schema", "json_schema": {
+            "name": "question", "strict": True, "schema": QUESTION_SCHEMA}})
+    return json.loads(response.choices[0].message.content)
+
+
+ANSWER_WITH = """You answer questions about the user's own food and expense diary.
+Reply in the same language and the same script as the question, in one short, friendly sentence, or two if one can't hold it.
+Stop once the question is answered: never add that there is no other information, or where the answer comes from.
+Use only the facts given. Write every number exactly as it is in the facts, in digits, and work nothing out yourself.
+If the facts say nothing was found, say so. Give no advice, and don't mention "facts" or a "database"."""
+
+
+def _numbers(text):
+    plain = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
+    return {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", plain)}
+
+
+def answer(question, facts, task=""):
+    """A sentence made from the facts, or None if the model used a number that isn't in them."""
+    response = client().chat.completions(
+        model="sarvam-105b", temperature=0.2, reasoning_effort=None, max_tokens=300,
+        messages=[{"role": "system", "content": f"{ANSWER_WITH} {task}"},
+                  {"role": "user", "content": f"Facts:\n{facts}\n\nQuestion: {question}"}])
+    text = response.choices[0].message.content.strip()
+    return text if text and _numbers(text) <= _numbers(f"{facts} {question}") else None

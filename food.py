@@ -96,6 +96,23 @@ def _same(a, b):
     return min(len(a), len(b)) > 3 and SequenceMatcher(None, a, b).ratio() >= 0.85
 
 
+def has_words(name, wanted):
+    """Whether every word that was asked for is in this name."""
+    words, wanted = _words(name), _words(wanted)
+    return bool(wanted) and all(any(_same(w, other) for other in words) for w in wanted)
+
+
+def portion(name, quantity, unit, meal=None):
+    """A saved item for this much of a food in the database."""
+    match = exact(name, name)
+    each, known = unit_weight(match, unit)
+    grams = round(quantity * each, 1)
+    values = nutrition(match, grams)
+    return {"name": match["name"], "quantity": float(quantity), "unit": unit, "grams": grams, "meal": meal,
+            **{f: values[f] for f in MACROS}, "source": match["source"], "confidence": match["confidence"],
+            "estimated": int(not known)}
+
+
 def packet(name, brand):
     """The closest packet when every word was said, since a brand often has near-identical ones."""
     wanted = _words(name)

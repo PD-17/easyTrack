@@ -46,3 +46,11 @@ In build order, most essential first. Tick items off as they are built, and move
 - [x] 31. Bill scanning
 - [x] 32. Hands-free voice mode
 - [ ] 33. Native mobile app
+
+## Added on 29 Dec
+
+- [x] 34. Use only the food tracker, only the money tracker, or both. Each works fully by itself
+- [x] 35. Demo mode: two weeks of sample data in one tap, kept apart from your own log. Add `?demo=1` to the link to open it directly
+- [x] 36. Ask your log by voice or typing, such as "Is hafte chai pe kitna kharcha hua?"
+- [x] 37. "What should I eat?": meals that fit the calories and money left today
+- [x] 38. Money page: average spend by day of the week, purchase sizes, what you buy most, and a CSV download

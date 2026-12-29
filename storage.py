@@ -17,6 +17,7 @@ MOST_ENTRIES = 5000  # that a browser's copy can put back
 # Columns added after the first version, so older files keep working.
 NEW_COLUMNS = {"entries": {"kind": "text not null default 'both'",  # both, calories or money
                            "category": "text"},
+               "goals": {"tracks": "text not null default 'both'"},  # what this user tracks: both, calories or money
                "entry_items": {"carbs_g": "real", "fat_g": "real", "meal": "text",
                                "estimated": "integer not null default 0"}}
 
@@ -92,16 +93,23 @@ def delete_shortcut(visitor, shortcut_id):
 
 
 def goals(visitor):
-    """{"kcal", "budget_inr"}: calories a day and rupees a month. None means no goal."""
+    """{"kcal", "budget_inr", "tracks"}: calories a day and rupees a month, where None means no goal, and what to track"""
     with closing(_connect()) as con:
-        row = con.execute("select kcal, budget_inr from goals where visitor_id = ?", (visitor,)).fetchone()
-    return dict(row) if row else {"kcal": None, "budget_inr": None}
+        row = con.execute("select kcal, budget_inr, tracks from goals where visitor_id = ?", (visitor,)).fetchone()
+    return dict(row) if row else {"kcal": None, "budget_inr": None, "tracks": "both"}
 
 
 def set_goals(visitor, kcal, budget):
     with closing(_connect()) as con, con:
-        con.execute("insert or replace into goals (visitor_id, kcal, budget_inr) values (?,?,?)",
+        con.execute("insert into goals (visitor_id, kcal, budget_inr) values (?,?,?) on conflict (visitor_id)"
+                    " do update set kcal = excluded.kcal, budget_inr = excluded.budget_inr",
                     (visitor, kcal or None, budget or None))
+
+
+def set_tracks(visitor, tracks):
+    with closing(_connect()) as con, con:
+        con.execute("insert into goals (visitor_id, tracks) values (?,?) on conflict (visitor_id)"
+                    " do update set tracks = excluded.tracks", (visitor, tracks))
 
 
 def packets(visitor):
@@ -151,8 +159,10 @@ def restore_data(visitor, kept):
         for packet in reversed(kept.get("packets", [])[:200]):
             _insert_packet(con, visitor, packet)
         if kept.get("goals"):
-            con.execute("insert or replace into goals (visitor_id, kcal, budget_inr) values (?,?,?)",
-                        (visitor, *(float(kept["goals"][g]) if kept["goals"][g] else None for g in ("kcal", "budget_inr"))))
+            tracks = kept["goals"].get("tracks")
+            con.execute("insert or replace into goals (visitor_id, kcal, budget_inr, tracks) values (?,?,?,?)",
+                        (visitor, *(float(kept["goals"][g]) if kept["goals"][g] else None for g in ("kcal", "budget_inr")),
+                         tracks if tracks in ("calories", "money") else "both"))
         for e in kept["entries"][:MOST_ENTRIES]:
             made = datetime.fromisoformat(e["created_at"]).astimezone(timezone.utc).isoformat()
             kind = e["kind"] if e["kind"] in ("both", "calories", "money") else "both"

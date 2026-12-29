@@ -1,22 +1,23 @@
-# Colours and fonts. Each line can load only one font, so one loads Latin and the other Devanagari.
-# Near-black with thin outlines and bright green, also on devices set to light mode.
-# style.css does what a theme can't: button text, panels, lists and the page switcher.
+# Colours and fonts. Black and white, with neon green only for what matters most, also on devices set to light mode.
+# Segoe UI and Consolas come with Windows. Other devices load Noto Sans and Inconsolata instead (one font per line).
+# style.css does what a theme can't: panels, figures, lists and the page switcher.
 [theme]
 base = "dark"
-primaryColor = "#2ecc71"
-backgroundColor = "#070908"
-secondaryBackgroundColor = "#111613"
-textColor = "#f1f5f2"
-borderColor = "#28302b"
-linkColor = "#5fe39a"
-greenTextColor = "#5fe39a"
-orangeTextColor = "#ffd3a1"  # the "Estimate" label
-font = "'Anek Latin', 'Anek Devanagari':https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap"
-headingFont = "'Anek Latin', 'Anek Devanagari':https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;500;600;700&display=swap"
+primaryColor = "#39ff14"
+backgroundColor = "#09090b"
+secondaryBackgroundColor = "#18181b"
+textColor = "#fafafa"
+borderColor = "#27272a"
+linkColor = "#d4d4d8"
+greenTextColor = "#39ff14"
+grayTextColor = "#a1a1aa"
+font = "'Segoe UI', 'Noto Sans':https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari':https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap"
+codeFont = "Consolas, Inconsolata:https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700&display=swap"
 baseRadius = "0.5rem"
 showWidgetBorder = true
-headingFontSizes = ["1.9rem", "1.6rem", "1.15rem", "1.1rem", "1rem", "1rem"]
-headingFontWeights = [700, 700, 600, 600, 600, 600]
+headingFontSizes = ["1.6rem", "1.35rem", "0.9rem", "1.1rem", "1rem", "1rem"]
+headingFontWeights = [700, 600, 600, 600, 600, 600]
 baseFontSize = 16
 paddingTop = "1rem"
 
