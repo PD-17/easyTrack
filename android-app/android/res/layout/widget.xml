@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Both home screen widgets. Widget.java fills it in, and shows the chart when the widget is wide. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"
+    android:background="@drawable/widget_back" android:padding="14dp" android:clipToPadding="false" android:clipChildren="false" android:theme="@android:style/Theme.Material">
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:clipChildren="false" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:clipChildren="false" android:orientation="horizontal">
+            <TextView android:id="@+id/label" style="@style/WidgetNote" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:paddingTop="2dp" android:maxLines="2" />
+            <ImageView android:id="@+id/speak" android:layout_width="44dp" android:layout_height="44dp" android:layout_marginTop="-4dp" android:layout_marginEnd="-4dp"
+                android:background="@drawable/widget_go" android:src="@drawable/widget_mic" android:scaleType="center" android:contentDescription="Speak" />
+        </LinearLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <TextView android:id="@+id/number" android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false"
+            android:maxLines="1" android:textColor="#fafafa" android:textSize="34dp" android:textStyle="bold" />
+        <TextView android:id="@+id/note" style="@style/WidgetNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" />
+        <ProgressBar android:id="@+id/used" style="@style/WidgetBar" android:progressDrawable="@drawable/widget_bar" />
+        <ProgressBar android:id="@+id/over" style="@style/WidgetBar" android:progressDrawable="@drawable/widget_bar_over" android:progress="100" />
+    </LinearLayout>
+    <ImageView android:id="@+id/chart" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="18dp"
+        android:scaleType="fitXY" android:visibility="gone" android:contentDescription="Last 7 days" />
+</LinearLayout>

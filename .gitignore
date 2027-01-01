@@ -6,3 +6,5 @@ sources/
 data/entries.db*
 CLAUDE.md
 FEATURES.md
+android-app/signing/
+*.jks
