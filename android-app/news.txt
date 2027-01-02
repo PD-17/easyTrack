@@ -1,2 +1,5 @@
-3.6
-easyTrack updates itself: it tells you when there is a newer version, and installs it in one tap.
+3.8
+Split a bill by name: each person's share is added to Lent and borrowed with the amount, also when someone else paid.
+Say it in one go, as in "dinner 600 split with Rahul 200 and Priya 150" or "Rahul paid 600 for dinner, split with me".
+Amul under Eateries has a full menu in groups, with updated prices and the calories from the labels.
+The Whole Truth protein powders, logged by the scoop.

@@ -141,7 +141,7 @@ function compareRows(read) {
   // A bill you split is logged as your share, so it's compared with the whole amount that left the bank
   const shares = new Map();
   for (const m of store.moves) if (m.from) shares.set(m.from, (shares.get(m.from) || 0) + m.price);
-  const logged = [...ownMoney(store.entries).filter(e => e.method !== "Cash" && e.price > 0).map(e => ({x: e, out: true, at: e.at, amount: e.bill || e.price + (shares.get(e.id) || 0)})),
+  const logged = [...ownMoney(store.entries).filter(e => e.method !== "Cash" && !e.payer && e.price > 0).map(e => ({x: e, out: true, at: e.at, amount: e.bill || e.price + (shares.get(e.id) || 0)})),
     ...store.moves.filter(m => !m.from).map(m => ({x: m, out: MOVES[m.type].sign < 0, at: m.at, amount: m.price}))];
   const skipped = new Set(store.skipped), used = new Set(), keyOf = r => r.ref || r.key || `${r.at} ${r.out ? "-" : "+"}${r.amount}`;
   const rows = read.map(r => ({...r, key: keyOf(r), payee: r.name, same: logged.find(l => !used.has(l.x) && l.x.ref && l.x.ref === keyOf(r) && used.add(l.x))?.x || null}));

@@ -78,7 +78,7 @@ const mealsOn = (day, meal) => between(day, dayStart(day, 1)).filter(e => e.item
 
 function copyMeal(day, meal) {
   const entries = mealsOn(day, meal), paid = entries.filter(e => e.kind !== "calories" && e.price && e.items.every(i => i.meal === meal));
-  startDraft({text: entries.map(titleOf).join(", ").slice(0, 300), meal, back: state.page, kind: paid.length && store.tracks === "both" ? "both" : store.tracks === "both" ? "calories" : store.tracks, price: paid.length ? sum(paid, e => e.price) : null,
+  startDraft({text: entries.map(titleOf).join(", ").slice(0, 300), meal, at: Date.now(), back: state.page, kind: paid.length && store.tracks === "both" ? "both" : store.tracks === "both" ? "calories" : store.tracks, price: paid.length ? sum(paid, e => e.price) : null,
     spot: entries[0].spot || null, ...(paid[0]?.method && {method: paid[0].method}), items: entries.flatMap(e => e.items.filter(i => i.meal === meal)).map(i => itemAgain(i, false))});
 }
 
@@ -106,15 +106,39 @@ function readSpot(text) {
   return [text, null];
 }
 
+// "dinner 600 split with rahul 200 and priya 150" says each one's share, and "rahul paid 600 for dinner, split with me" who paid.
+// Returns the rest of the text, and {payer, split, shares} with what was said
+const NOT_A_NAME = /^(?:i|we|you|he|she|they|who|me|my|us|it|was|is|have|has|had|just|all|and|then|friends?|someone|everyone|self|myself|cash|card|upi|su|id|parents?|mom|mum|mummy|dad|papa|mother|father)$/i;
+function readShares(text) {
+  const given = {};
+  if (store.tracks === "calories" || !/\b(?:split|shared|divided)\b/i.test(text)) return [text, given];
+  const paid = (pattern, put = " ") => { if (!given.payer) text = text.replace(pattern, (all, who) => { if (NOT_A_NAME.test(who)) return all; given.payer = namesIn(who)[0]; return put; }); };
+  paid(/[\s,.]*\b(?:was\s+)?paid\s+by\s+([\p{L}\p{M}]+)(?![\p{L}\p{M}])/iu);
+  paid(/(?:^|[\s,.]+(?:(?:and|but)\s+)?)([\p{L}\p{M}]+)\s+(?:has\s+|had\s+)?paid(?![\p{L}\p{M}])(?!\s+(?:me|back)\b)/iu);
+  if (given.payer) text = text.replace(/[\s,]+(?:and\s+)?(?:we\s+)?(?:split|shared|divided)(?:\s+(?:it|this|the bill|equally))*\s*$/i, "").replace(/^\s*((?:₹|rs\.?)?\s*\d[\d.,]*\s*(?:rs\.?|rupees)?)\s+for\s+/i, "$1 ").trim();
+  const amount = "(?:₹\\s*|rs\\.?\\s*)?\\d+(?:\\.\\d+)?(?:\\s*(?:rs\\.?|rupees|₹))?", one = `[\\p{L}\\p{M}]+(?:\\s+[\\p{L}\\p{M}]+)?\\s+${amount}`;
+  text = text.replace(new RegExp(`[\\s,]+(?:and\\s+)?(?:split|shared|divided)\\s+(?:it\\s+)?(?:with|between|among)\\s+(${one}(?:(?:\\s*,\\s*and|\\s*,|\\s+and)\\s+${one})*)(?=\\s*$|\\s+(?:yesterday|today|last night|at|from)\\b)`, "iu"), (all, list, at) => {
+    const shares = {}, names = [];
+    for (const part of list.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i)) { const n = +part.match(/\d+(?:\.\d+)?/)[0], [name] = namesIn(part.replace(/(?:₹|\brs\b\.?)?\s*\d.*$/i, "")); if (!NOT_A_NAME.test(name)) { names.push(name); shares[name.toLowerCase()] = n; } }
+    const most = Math.max(0, ...(text.slice(0, at).match(/\d+(?:\.\d+)?/g) || []).map(Number));
+    if (!names.length || most < Object.values(shares).reduce((a, b) => a + b, 0)) return all;  // "pizza split with rahul 300" is the price of the pizza
+    Object.assign(given, {split: names.join(", "), ...(!given.payer && {shares})});
+    return " ";
+  });
+  return [text.replace(/\s+/g, " ").trim(), given];
+}
+
 // "dinner 600 /3" or "split in 3" -> ["dinner 600", 3]
 // "split with rahul and priya" names who owes. "Split with friends" gives "", to fill in, and "with 2 friends" a number of people.
+// "rahul priya" are two people, if both are known by their first names
+const firstNames = name => { const all = name.split(" "), known = people().map(p => p[0].toLowerCase()); return all.length > 1 && !known.includes(name.toLowerCase()) && all.every(w => known.includes(w.toLowerCase())) ? all.flatMap(namesIn) : [name]; };
 function readFriends(text) {
   let friends = null;
   if (store.tracks === "calories") return [text, null];
   text = text.replace(/[\s,]+(?:and\s+)?(?:split|shared|divided)\s+(?:it\s+|this\s+|the bill\s+)?(?:with|between|among)\s+(?:my\s+)?([\p{L}\d][\p{L}\d ,&.']*?)(?=\s*$|\s+(?:₹\s*|rs\.?\s*)?\d|\s+(?:yesterday|today|last night|for|at|from|by|on)\b)/iu, (all, who) => {
     const many = who.match(/^(\d|[a-z]+)\s+(?:friends|people|others|roommates)$/i), n = many && (+many[1] || NUMBER_WORDS[many[1].toLowerCase()]);
     if (/^\d+$/.test(who)) return all;
-    friends = n >= 1 ? Math.min(n, 8) + 1 : /^(?:friends?|roommates?|everyone|others|them|all|us)$/i.test(who) || many ? "" : namesIn(who).filter(w => !/^(?:me|myself|i|us)$/i.test(w)).join(", ");
+    friends = n >= 1 ? Math.min(n, 8) + 1 : /^(?:friends?|roommates?|everyone|others|them|all|us)$/i.test(who) || many ? "" : namesIn(who.replace(/\b(?:me|myself|i|us)\b/gi, ",")).flatMap(firstNames).join(", ");
     return " ";
   });
   return [text.replace(/\s+/g, " ").trim(), friends];
@@ -199,9 +223,18 @@ function atPlace(place, item) {
     if (close.length === 1 && 2 * wanted.length >= menuWords(close[0].name.replace(/\b\d+ ?ml\b/i, "")).length) name = close[0].name;
   }
   const m = onMenu(spot, name) || sizesOf(spot, name)[0];
-  if (!m) return item;
+  if (!m) {
+    const {brand} = PLACES[place], own = brand && exactFood(`${brand} ${name}`, brand);
+    return own ? {...item, name: own.name, brand, food: own, options: [own], quantity: quantity || 1, unit: "pack"} : item;
+  }
   const {food: listed, none} = rulesOf(place, m), food = foodAt(place, m), known = onMenu(spot, name) ? fullName(m) : item.name;
   return none && !food ? {...item, name: known, food: null, options: [], none: true, quantity: quantity || 1, unit: "serving"} : listed ? {...item, name: known, food, options: [food], quantity: quantity || 1, unit: food.slices && item.unit === "slice" ? "slice" : servedAs(food)} : item;
+}
+
+// "rajbhog kulfi 30" at Amul is Amul's own. What could be several things on the menu is left for the menu to ask.
+function ofBrand(place, text) {
+  const {brand} = PLACES[place] || {}, name = brand && text.replace(/₹|\b(?:rs|rupees?|of|an?|one|two|three)\b\.?|\d[\d.]*/gi, " ").replace(/\s+/g, " ").trim();
+  return name && text.includes(name) && (/\d/.test(text.replace(/^\D*[1-9]\b(?=\s+\p{L})/u, "")) || !leftOpen(spotNamed(place), name)) && exactFood(`${brand} ${name}`, brand) ? text.replace(name, `${brand} ${name}`) : text;
 }
 
 // Every size of what was named without one: "country feast pizza"
@@ -348,6 +381,7 @@ function safePanel(s) {
 
 // The places' own menus. A new log starts with them. One from before gets each of them once, and what's changed after that stays changed.
 const putMenu = (spots, place) => { let spot = spots.find(s => s.name.toLowerCase() === place.toLowerCase()); if (!spot) spots.push(spot = {name: place, menu: []});
+  for (const [name, price] of PLACES[place].instead || []) spot.menu = spot.menu.filter(m => m.group || m.size || m.name !== name || m.price !== price);
   for (const m of readMenuText(PLACES[place].menu)) { const here = spot.menu.find(x => sameLine(x, m)) || spot.menu.find(x => !x.group && !x.size && !m.size && x.name.toLowerCase() === m.name.toLowerCase()); if (here) Object.assign(here, m); else spot.menu.push(m); } };
 const MESS_REMOVED = place => place === "Mess" && !spotNamed("Mess");
 if (!broken) for (const place of Object.keys(PLACES)) if (store.menus?.[place] !== PLACES[place].from) { if (!MESS_REMOVED(place)) putMenu(store.spots, place); store.menus = {...store.menus, [place]: PLACES[place].from}; }

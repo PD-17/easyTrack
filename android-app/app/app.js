@@ -105,7 +105,7 @@ function plate(eaten, centre = "", tappable = false) {
   const had = MEALS.map(meal => { const items = eaten.filter(i => i.meal === meal); return [meal, items.length, items.length && items.every(i => i.kcal === null) ? "?" : fmt(sum(items, i => i.kcal))]; });
   return `<div class="plate${centre ? " big" : ""}"${centre ? "" : ` role="img" aria-label="${had.filter(m => m[1]).map(m => `${m[0]}, ${m[2]} kcal`).join(". ") || "Nothing eaten yet"}"`}>${had.map(([meal, n, kcal], i) => {
     const turn = Math.PI * (0.4 * i - 0.5), at = `left:${(35.8 + 31.2 * Math.cos(turn)).toFixed(2)}%;top:${(35.8 + 31.2 * Math.sin(turn)).toFixed(2)}%`, inside = centre ? `<span>${meal}</span>${n ? `<b>${kcal}</b>` : tappable ? icon("add") : "<b>–</b>"}` : "";
-    return tappable ? `<button class="bowl${n ? " full" : ""}" style="${at}" data-do="meal" data-value="${meal}" aria-label="Add ${meal.toLowerCase()}${n ? `, ${kcal} kcal so far` : ""}">${inside}</button>` : `<i class="bowl${n ? " full" : ""}" style="${at}">${inside}</i>`;
+    return tappable ? `<button class="bowl${n ? " full" : ""}" style="${at}" data-do="open-meal" data-value="${meal}" aria-label="${meal}, ${n ? `${kcal} kcal` : "nothing yet"}">${inside}</button>` : `<i class="bowl${n ? " full" : ""}" style="${at}">${inside}</i>`;
   }).join("")}${centre ? `<div class="centre">${centre}</div>` : ""}</div>`;
 }
 
@@ -120,7 +120,7 @@ const pill = (label, name, options, chosen, empty = "") => `<label class="pill${
 
 // The page each page goes back to. Money, Add and Food are at the top.
 const UP = {su: "money", balance: "money", people: "money", spots: "money", spot: "spots", budgets: "money", history: "money", recurring: "money", shortcuts: "money", statement: "money", savings: "money", labels: "money", label: "labels", update: "settings",
-  activity: "food", foods: "food", mess: "food", week: "food", weight: "food"};
+  meal: "food", activity: "food", foods: "food", mess: "food", week: "food", weight: "food"};
 const tabOf = page => UP[page] ? tabOf(UP[page]) : page;
 const topBar = (title, note = "") => `<div class="head top"><button class="plain back" data-do="page" data-value="${UP[state.page]}" aria-label="Back">${icon("left")}</button><h1>${esc(title)}</h1><span>${note}</span></div>`;
 // Settings, Search and Scan open from anywhere, so their arrow returns to the page before them
@@ -146,7 +146,7 @@ function drawTop() {
     ${["search", "setup", "broken"].includes(state.page) ? "" : `<button class="plain" data-do="search" aria-label="Search">${icon("search")}</button>`}
     ${["settings", "setup", "broken"].includes(state.page) ? "" : `<button class="plain" data-do="page" data-value="settings" aria-label="Settings">${icon("gear")}</button>`}</div>`;
   // No tabs while listening or while an entry is being checked, so a stray tap can't throw it away
-  const bar = $("#tabs"), ids = state.draft || state.page === "ai" && (state.listening || state.busy) || ["setup", "broken"].includes(state.page) ? "" : tabs.map(t => t[0]).join();
+  const bar = $("#tabs"), ids = state.draft || ["ai", "meal"].includes(state.page) && (state.listening || state.busy) || ["setup", "broken"].includes(state.page) ? "" : tabs.map(t => t[0]).join();
   if (bar.dataset.tabs !== ids) {
     bar.dataset.tabs = ids;
     bar.innerHTML = ids && `<div>${tabs.map(([id, name, sign]) => `<button data-do="page" data-value="${id}">${icon(sign)}${name}</button>`).join("")}</div>`;
@@ -183,7 +183,7 @@ function againPanel() {
 function aiPage() {
   if (state.listening || state.busy) return voice();
   const today = between(dayStart()), eaten = foodsIn(today), kcal = sum(eaten, i => i.kcal), {goals} = store;
-  const asks = state.meal ? state.meal === "Late night" ? "What did you have late at night?" : `What did you have for ${state.meal.toLowerCase()}?` : ASKS[store.tracks][0];
+  const asks = ASKS[store.tracks][0];
   return `${updateLine()}<h1>${asks}</h1>${askCard()}
     ${store.tracks === "money" ? "" : `<section class="ate-today">${plate(eaten)}<div><b class="big" data-count="Calories">${fmt(kcal)}</b><p>kcal today</p>
       <small>${goals.kcal ? `${fmt(Math.abs(goals.kcal - kcal))} ${kcal > goals.kcal ? "over" : "left"}<br>` : ""}${fmt(sum(eaten, i => i.protein_g))} g protein</small></div></section>`}
@@ -391,11 +391,11 @@ function foodPage() {
   return `<div class="title"><h1>${now ? "Eaten today" : "Eaten"}</h1><div class="day"><button class="plain" data-do="day" data-value="-1" aria-label="Day before">${icon("left")}</button>
       <label><span>${dayName(day)}</span><input type="date" name="day" aria-label="Day" value="${logDay(day)}" max="${logDay(today)}"></label>
       <button class="plain" data-do="day" data-value="1" aria-label="Day after" ${now ? "disabled" : ""}>${icon("right")}</button></div></div>
-    <section class="hero">${plate(eaten, `<b class="big" data-count="Calories">${fmt(kcal)}</b><small class="${goal && kcal > goal ? "bad" : ""}">${goal ? `${fmt(Math.abs(goal - kcal))} ${kcal > goal ? "over" : "left"}` : "kcal"}</small>`, now)}
+    <section class="hero">${plate(eaten, `<b class="big" data-count="Calories">${fmt(kcal)}</b><small class="${goal && kcal > goal ? "bad" : ""}">${goal ? `${fmt(Math.abs(goal - kcal))} ${kcal > goal ? "over" : "left"}` : "kcal"}</small>`, true)}
       ${macroRow(eaten)}${moreRow(eaten)}
       ${unknown ? `<p class="note">${count(unknown, "food")} ${unknown === 1 ? "has" : "have"} no calories yet, so the real total is higher.</p>` : ""}</section>
     ${offers.length || mine.length && now ? `<div class="pills quick">${offers.map(([act, meal, text]) => `<button class="ate" data-do="${act}" data-id="${dayStart(today, -1)}" data-value="${meal}"><span>${text}</span></button>`).join("")}${mine.slice(0, 4).map(f => `<button class="ate" data-do="log-food" data-id="${esc(f.id)}"><span>${esc(f.name)}</span><small>${fmt(f.kcal)}</small></button>`).join("")}</div>` : ""}
-    ${eaten.length ? `<div class="meals">${rows.filter(r => r[1].length).map(([meal, list]) => `<section class="panel"><h3><span>${meal}</span>${now ? "" : `<button class="link" data-do="copy-meal" data-id="${day}" data-value="${meal}">Log it today</button>`}${fmt(sum(list, r => r[1].kcal))} kcal</h3>${list.map(([e, i]) =>
+    ${eaten.length ? `<div class="meals">${rows.filter(r => r[1].length).map(([meal, list]) => `<section class="panel"><h3><button class="link" data-do="open-meal" data-value="${meal}" aria-label="Open ${meal.toLowerCase()}">${meal}${icon("right")}</button>${now ? "" : `<button class="link" data-do="copy-meal" data-id="${day}" data-value="${meal}">Log it today</button>`}${fmt(sum(list, r => r[1].kcal))} kcal</h3>${list.map(([e, i]) =>
       line(i.name, `${amountAndWeight(i)} · ${clock(e.at)}`, i.kcal === null ? "no calories" : fmt(i.kcal), e.id)).join("")}</section>`).join("")}</div>` : now ? "" : `<p class="note">Nothing logged on this day.</p>`}
     ${shows("water") ? waterPanel(day) : ""}
     <div class="tiles">
@@ -452,9 +452,14 @@ const setting = (id, name, now, body) => { const open = state.open.includes(id);
 
 // ---- The entry being checked, whether it's new, a repeat or an old one ----
 
+// What's added from a meal's page is for that meal, on the day it shows
+const addPage = () => state.bowl ? "meal" : "ai";
+const addDay = (ago = 0) => state.bowl && state.day && !ago ? state.day : dayStart(Date.now(), -ago);
+const addTime = ago => addDay(ago) + (Date.now() - dayStart());
+
 function startDraft(from) {
   if (state.left) { state.left = null; notice(""); }  // the offer to put the last one back would cover this one
-  state.draft = {id: null, text: "", kind: store.tracks, price: null, suggested: null, meal: usualMeal(), at: Date.now(), category: "Food", method: store.method, items: [], ...from};
+  state.draft = {id: null, text: "", kind: store.tracks, price: null, suggested: null, meal: state.bowl || usualMeal(), at: addTime(), category: "Food", method: store.method, items: [], ...from};
   state.draft.before = draftNow(state.draft);
   state.draft.fresh = !state.draft.said && !from.about && !from.scanned;  // opened by hand, so there's nothing to lose until it's filled in
   state.listening = false;
@@ -499,12 +504,9 @@ function suggestPrice() {
 
 function openEntry(entry, again) {
   const meal = entry.items[0]?.meal || usualMeal(new Date(entry.at).getHours());
-  const shares = again ? [] : store.moves.filter(m => m.from === entry.id), bill = shares.length ? Math.round((entry.price + sum(shares, m => m.price)) * 100) / 100 : null;
-  const named = shares.every(m => m.type === "lent" && m.who !== "Friends" && Math.abs(m.price - entry.price) < 0.02), ways = shares.length === 1 && shares[0].who === "Friends" ? Math.round(bill / entry.price) : 0;
-  // Shares that were changed by hand aren't equal any more, so those stay as they are
-  const split = !shares.length ? null : named ? {split: shares.map(m => m.who).join(", ")} : ways >= 2 && ways <= 9 && Math.abs(bill / ways - entry.price) < 0.02 ? {split: "", ways} : null;
-  startDraft({id: again ? null : entry.id, text: entry.text, kind: again && store.tracks !== "both" ? store.tracks : entry.kind, price: split ? entry.bill && Math.abs(entry.bill - bill) < 0.1 ? entry.bill : bill : entry.price, ...split, unequal: Boolean(shares.length && !split),
-    category: entry.category, method: entry.method || null, at: again ? Date.now() : entry.at, meal: again ? usualMeal() : meal, back: state.page,
+  const shares = again ? [] : store.moves.filter(m => m.from === entry.id), split = shares.length ? splitAgain(entry, shares) : null;
+  startDraft({id: again ? null : entry.id, text: entry.text, kind: again && store.tracks !== "both" ? store.tracks : entry.kind, price: entry.price, ...split, unequal: Boolean(shares.length && !split),
+    category: entry.category, method: entry.method || null, at: again ? addTime() : entry.at, meal: again ? state.bowl || usualMeal() : meal, back: state.page,
     spot: entry.spot || null, ...(!again && {ref: entry.ref, payee: entry.payee, label: entry.label}), items: entry.items.map((i, n, all) => itemAgain(i, all.length === 1))});
 }
 
@@ -573,12 +575,12 @@ function draftPage() {
     ${d.kind === "calories" ? "" : `<section class="sums"><label>Total paid<span class="paid"><b>₹</b><input name="price" type="number" inputmode="decimal" min="0" step="any" value="${d.price ?? ""}" placeholder="0"></span></label>
       ${d.split !== undefined || mine || d.unequal ? "" : `<button class="slot" data-do="split">Split the bill</button>`}
       <p class="note">${esc(d.suggested || (d.price !== null ? "" : money ? "Enter 0 if it was free." : "Leave the price empty to log only the calories."))}</p></section>
-    ${d.unequal ? `<p class="note">This is your share of a split bill. Change what others owe under Lent and borrowed.</p>` : ""}
-    ${d.split === undefined ? "" : `<div class="grid split-by"><div class="wide chips" role="group" aria-label="Split between">${[2, 3, 4, 5].map(n => `<button data-do="ways" data-value="${n}" aria-pressed="${!namesIn(d.split).length && d.ways === n}">÷${n}</button>`).join("")}</div><label class="wide">Or split with<input name="split" maxlength="300" autocomplete="off" value="${esc(d.split)}" placeholder="Rahul, Priya"></label><p class="note wide split" aria-live="polite">${esc(splitNote(d))}</p></div>`}`}
+    ${d.unequal ? `<p class="note">This is your share of a split bill. Change what's owed under Lent and borrowed.</p>` : ""}
+    ${d.split === undefined ? "" : splitBox(d)}`}
     <div class="pills">${money ? pill("Category", "category", categories(), d.category) : pill("Meal", "set-meal", MEALS.map(m => [m, m]), d.meal)}
       ${places ? pill("Where", "spot", [["", "Not set"], ...[...new Set([...store.spots.map(s => s.name), ...(d.spot ? [d.spot] : [])])].map(s => [s, s])], d.spot || "", "Where") : ""}
       ${store.tracks === "calories" || d.kind === "calories" && !d.label ? "" : labelPill(d)}
-      ${d.kind === "calories" ? "" : pill("Paid with", "method", payments(), d.method || "", "Paid with")}
+      ${d.kind === "calories" || payerOf(d) ? "" : pill("Paid with", "method", payments(), d.method || "", "Paid with")}
       ${store.tracks === "both" ? pill("Log", "kind", [["both", "Both logs"], ["calories", KINDS.calories], ["money", KINDS.money]], d.kind) : ""}
       <details class="when" ${d.when ? "open" : ""}><summary>${dayName(d.at)}, ${clock(d.at)}${icon("down")}</summary><div class="grid"><label>Day<input type="date" name="date" value="${isoDay(d.at)}" max="${isoDay(Date.now())}"></label>
       <label>Time<input type="time" name="time" value="${new Date(d.at).toTimeString().slice(0, 5)}"></label></div></details></div>
@@ -682,8 +684,8 @@ const unsavedBox = () => `<div class="trouble blocked unsaved" role="alert"><b>$
 // The pages that were open before this one, so the phone's back gesture returns to them. Each is there once, in the order they were last left.
 const trail = [];
 let here = null, went = false;  // went: the page above was opened to show something, such as a day, and not with the arrow
-const placeNow = () => ({page: state.page, month: state.month, spot: state.page === "spot" ? state.spot : null, label: state.page === "label" ? state.labelled : null, pick: state.pick ? state.pick.group || state.pick.type : null});
-const samePlace = (a, b) => a.page === b.page && a.spot === b.spot && a.label === b.label && a.pick === b.pick;
+const placeNow = () => ({page: state.page, month: state.month, spot: state.page === "spot" ? state.spot : null, label: state.page === "label" ? state.labelled : null, bowl: state.page === "meal" ? state.bowl : null, day: state.day, pick: state.pick ? state.pick.group || state.pick.type : null});
+const samePlace = (a, b) => a.page === b.page && a.spot === b.spot && a.label === b.label && a.bowl === b.bowl && a.pick === b.pick;
 function keepTrail() {
   const now = placeNow(), last = here;
   if (["setup", "broken"].includes(now.page)) { here = null; trail.length = 0; return; }
@@ -701,11 +703,12 @@ function draw() {
   if (broken) state.page = "broken"; else if (state.page === "broken") state.page = "ai";
   if (state.page === "setup" && store.entries.length) state.page = "ai";
   if (tabOf(state.page) === {calories: "money", money: "food"}[store.tracks]) state.page = "ai";
+  if (!["meal", "scan"].includes(state.page)) state.bowl = null; else if (state.page === "meal" && !state.bowl) state.page = "food";
   if (!state.draft) keepTrail();
   drawTop();
   const page = $("#page"), same = view === (state.draft ? "draft" : state.page), had = same && parts(page), typed = same ? typedIn(page) : [], button = same ? buttonIn(page) : null;
   page.innerHTML = (unsaved ? unsavedBox() : "") + (state.draft ? draftPage() : {ai: aiPage, money: moneyPage, food: foodPage, history: historyPage, budgets: budgetsPage, recurring: recurringPage, shortcuts: shortcutsPage, su: suPage, balance: balancePage, people: peoplePage, spots: spotsPage,
-    foods: foodsPage, week: weekPage, weight: weightPage, settings: settingsPage, update: updatePage, setup: setupPage, search: searchPage, scan: scanPage, spot: spotPage, mess: messPage, savings: savingsPage, labels: labelsPage, label: labelPage, activity: activityPage, statement: statementPage, broken: brokenPage}[state.page]());
+    foods: foodsPage, week: weekPage, weight: weightPage, meal: mealPage, settings: settingsPage, update: updatePage, setup: setupPage, search: searchPage, scan: scanPage, spot: spotPage, mess: messPage, savings: savingsPage, labels: labelsPage, label: labelPage, activity: activityPage, statement: statementPage, broken: brokenPage}[state.page]());
   putBack(page, typed);
   if (button) page.querySelectorAll(button[0])[button[1]]?.focus({preventScroll: true});
   const box = $(".composer textarea");
@@ -773,9 +776,13 @@ async function read(text, ask = false) {
   if (asks && await answered(text)) return;
   [text, ago] = daySaid(text);
   [text, method] = readMethod(text);
+  let given;
+  [text, given] = readShares(text);
   [text, ways] = readWays(text);
   [text, friends] = readFriends(text);
   if (typeof friends === "number") [ways, friends] = [friends, null];
+  if (given.split) friends = given.split;
+  if (given.payer) friends = namesIn([given.payer, friends || ""].join(",")).join(", ");
   const aside = ago === null ? readSaving(original) : null;
   if (aside) { ACTIONS.page("savings"); Object.assign(state, {move: aside, typed: "", listening: false}); draw(); return $('[data-submit="move"]').scrollIntoView({block: "center"}); }
   const moved = readMove(text);
@@ -794,6 +801,7 @@ async function read(text, ask = false) {
   if (mess && ago) mess.at = dayStart(Date.now(), -ago) + (mess.at - dayStart(mess.at));
   if (mess) return logMess(mess.meal, mess.at, mess.rest, original, method);
   [text, spot] = readSpot(text);
+  text = ofBrand(spot, text);
   Object.assign(state, {typed: original, busy: true, listening: false, trouble: null});
   notice("");
   draw();
@@ -811,8 +819,8 @@ async function read(text, ask = false) {
   // "auto 50", "₹120 uber to station" and "spent 1,200 on shoes" are called Auto, Uber to station and Shoes
   const short = text.replace(/\b(?:day before yesterday|yesterday|today)\b/i, " ").replace(/\s+/g, " ").trim(), bare = short.replace(/\W*(rs\.?|₹)?\s*\d[\d,.]*\s*(rs\.?|rupees|rupaye)?\W*$/i, "");
   const what = (bare === short ? short.replace(/^\W*(?:(?:i\s+)?(?:spent|paid)\s+)?(?:rs\.?|₹)?\s*\d[\d,.]*k?\s*(?:rs\.?|rupees|rupaye|\/-)?\s+(?:(?:on|for)\s+)?(?=[\p{L}\d])/iu, "") : bare) || spot || text;
-  startDraft({said: original, spot, also: entry.also || [], ...(ways && {split: "", ways}), ...(friends !== null && {split: friends}), text: kind === "money" ? what[0].toUpperCase() + what.slice(1) : text, kind, price: entry.total || null, category: entry.items.length || spot && entry.category === "Other" ? "Food" : entry.category,
-    at: dayStart(Date.now(), -entry.daysAgo) + (Date.now() - dayStart()), meal: state.meal || usualMeal(), back: state.page, ...(method && {method})});
+  startDraft({said: original, spot, also: entry.also || [], ...(ways && {split: "", ways}), ...(friends !== null && {split: friends}), ...given, ...(given.payer && {split: friends}), text: kind === "money" ? what[0].toUpperCase() + what.slice(1) : text, kind, price: entry.total || null, category: entry.items.length || spot && entry.category === "Other" ? "Food" : entry.category,
+    at: addTime(entry.daysAgo), meal: state.meal || state.bowl || usualMeal(), back: state.page, ...(method && {method})});
   const place = /\bdhab[ae]\b/i.test(text) ? "Dhaba" : /\b(restaurant|hotel|swiggy|zomato)\b/i.test(text) ? "Restaurant" : "Home";
   const open = PLACES[spot] && entry.items.length === 1 && !entry.total && entry.items[0].unit !== "gram" ? leftOpen(spotNamed(spot), entry.items[0].name) : null;
   if (open) {  // the size decides the price, so it's chosen on the menu
@@ -839,10 +847,12 @@ function finishDraft() {
   }
   const names = d.kind !== "calories" && d.price ? namesIn(d.split || "") : [], shared = d.kind !== "calories" && Boolean(d.price) && partsOf(d) > 1;
   if (partsOf(d) > 1 && d.kind !== "calories" && !d.price) missing.push("the total to split");
+  const payer = shared ? payerOf(d) : null;
   if (missing.length) { buzz("wrong"); d.problem = `Before saving, add ${missing.join(", and ")}.`; return draw(); }
+  if (shared && overBill(d)) { buzz("wrong"); d.problem = splitNote(d); return draw(); }
   if (d.id && !d.unequal) store.moves = store.moves.filter(m => m.from !== d.id);  // worked out again below
   const before = limits(), kind = d.kind === "both" && d.price === null ? "calories" : d.kind, id = d.id || newId(), label = labelToSave(d);
-  saveEntry({id, at: d.at, text: d.text || d.items.map(i => i.name).join(", "), kind, price: kind === "calories" ? null : shared ? shareOf(d) : d.price, ...(kind !== "calories" && d.method && {method: d.method}), ...(d.spot && {spot: d.spot}), ...(d.ref && {ref: d.ref}), ...(d.payee && {payee: d.payee}), ...label, ...(shared && {bill: d.price}),
+  saveEntry({id, at: d.at, text: d.text || d.items.map(i => i.name).join(", "), kind, price: kind === "calories" ? null : shared ? shareOf(d) : d.price, ...(kind !== "calories" && d.method && !payer && {method: d.method}), ...(d.spot && {spot: d.spot}), ...(d.ref && {ref: d.ref}), ...(d.payee && {payee: d.payee}), ...label, ...(shared && {bill: d.price}), ...(payer && {payer, among: names.join(", ")}),
     category: money ? d.category : "Food", items: money ? [] : d.items.map(i => ({name: i.name, quantity: i.quantity, unit: i.unit, meal: d.meal,
       grams: i.food?.noWeight ? null : i.grams, kcal: i.kcal, protein_g: i.protein_g, carbs_g: i.carbs_g, fat_g: i.fat_g, fibre_g: i.fibre_g ?? null, sugar_g: i.sugar_g ?? null, source: i.food ? i.food.source : null,
       edited: i.own, estimated: i.guessed || i.typical}))});
@@ -850,11 +860,13 @@ function finishDraft() {
   if (d.goal) for (const g of store.savings) if (g.id === d.goal) g.entry = id;  // what was saved for is bought
   if (shared) {
     const what = d.items.map(i => i.food?.name || i.said).filter(Boolean).join(", ") || d.text;
-    if (!names.length) store.moves.push({id: newId(), at: d.at, type: "lent", who: "Friends", price: Math.round((d.price - shareOf(d)) * 100) / 100, text: what.slice(0, 100), from: id});
-    for (const who of names) store.moves.push({id: newId(), at: d.at, type: "lent", who: people().find(p => p[0].toLowerCase() === who.toLowerCase())?.[0] || who, price: shareOf(d), text: what.slice(0, 100), from: id});
+    const owes = (type, who, price) => price > 0 && store.moves.push({id: newId(), at: d.at, type, who: people().find(p => p[0].toLowerCase() === who.toLowerCase())?.[0] || who, price, text: what.slice(0, 100), from: id});
+    if (payer) owes("borrowed", payer, shareOf(d));
+    else if (!names.length) owes("lent", "Friends", Math.round((d.price - shareOf(d)) * 100) / 100);
+    else for (const who of names) owes("lent", who, shareOf(d, who));
     store.moves.sort((a, b) => b.at - a.at);
   }
-  if (kind !== "calories" && !byOthers(d)) store.method = d.method || null;  // SU, ID and Parents are never chosen without being asked for
+  if (kind !== "calories" && !byOthers(d) && !payer) store.method = d.method || null;  // SU, ID and Parents are never chosen without being asked for
   if (kind === "both" && d.spot && !shared && d.price) learnPrice(d);
   for (const i of money ? [] : d.items) if (i.said && i.food && !i.food.own && !listedFood(i.said, i.brand)) { const said = i.said.trim().toLowerCase().slice(0, 100); if (said === i.food.name.toLowerCase()) delete store.names[said]; else store.names[said] = [i.food.name, i.food.source]; }
   learnNames();
@@ -862,21 +874,21 @@ function finishDraft() {
   closeDraft();
   buzz("done");
   const news = reached(before);
-  notice(`${shared ? `Saved your share, ${rupees(shareOf(d))}` : {both: "Saved to both logs", calories: "Saved to your calorie log", money: "Saved to your expense log"}[kind]}${kind !== "calories" && bySU(d) ? suNow() : ""}${news ? `. ${news}` : ""}`, d.id ? null : id, true);
+  notice(`${shared ? `Saved your share, ${rupees(shareOf(d))}. ${whoOwes(d)}` : {both: "Saved to both logs", calories: "Saved to your calorie log", money: "Saved to your expense log"}[kind]}${kind !== "calories" && bySU(d) && !payer ? suNow() : ""}${news ? `. ${news}` : ""}`, d.id ? null : id, true);
   draw();
 }
 
 const suNow = () => `. ${feesName()} ${feesName() === "SU" ? "is" : "are"} now ${rupees(semesters()[0][2])}`;
 
 // What can be changed on the check screen, to tell whether anything was
-const draftNow = d => JSON.stringify([d.text, d.kind, d.price, d.category, d.method, d.at, d.meal, d.spot, d.label, d.split, d.ways, d.also, d.items.map(i => [i.name, i.quantity, i.unit, i.grams, ...SAVED.map(f => i[f])])]);
+const draftNow = d => JSON.stringify([d.text, d.kind, d.price, d.category, d.method, d.at, d.meal, d.spot, d.label, d.split, d.ways, d.payer, d.shares, d.also, d.items.map(i => [i.name, i.quantity, i.unit, i.grams, ...SAVED.map(f => i[f])])]);
 
 // Closing without saving. It can be put back for a while, since the back gesture is easy to make by accident.
 // What they said, read once more by Gemini. If that fails, the draft is still there
 async function rereadDraft() {
   const d = state.draft, page = state.page;
   closeDraft();
-  Object.assign(state, {page: "ai", meal: d.meal});
+  Object.assign(state, {page: addPage(), meal: d.meal});
   window.scrollTo(0, 0);
   await read(d.said, true);
   if (state.draft && !state.draft.warning) return state.draft.back = d.back;
@@ -907,8 +919,9 @@ function pickFood(item, food) {
 
 const places = {};
 const ACTIONS = {
-  page: (value, id) => { places[state.page] = window.scrollY; state.scrollTo = UP[state.page] === value && places[value] || 0;  // back to where the page was left
-    if (state.draft) state.draft = null; Object.assign(state, {page: value, typing: false, open: id ? [id] : [], trouble: null, shown: 15, day: null, editShortcuts: false, meal: null, query: "", month: 0, editBudgets: false, recur: null, ownFood: null, editFoods: false, move: null, saving: null, reply: null, listed: false, scan: null, person: null, category: null, calc: null, semester: false, spot: null, spotForm: null, messDay: null, scanFor: null, file: null, payday: false, pick: null, goalForm: null, label: null, labelled: null, labelEdit: false, editAgain: false}); window.scrollTo(0, 0); },
+  page: (value, id) => { const {page, bowl, day} = state, same = value === "scan" && bowl;  // what's scanned from a meal's page is for that meal
+    places[state.page] = window.scrollY; state.scrollTo = UP[state.page] === value && places[value] || 0;  // back to where the page was left
+    if (state.draft) state.draft = null; Object.assign(state, {page: value, typing: false, open: id ? [id] : [], trouble: null, shown: 15, bowl: same ? bowl : null, day: same || page === "meal" && value === "food" ? day : null, editShortcuts: false, meal: null, query: "", month: 0, editBudgets: false, recur: null, ownFood: null, editFoods: false, move: null, saving: null, reply: null, listed: false, scan: null, person: null, category: null, calc: null, semester: false, spot: null, spotForm: null, messDay: null, scanFor: null, file: null, payday: false, pick: null, goalForm: null, label: null, labelled: null, labelEdit: false, editAgain: false}); window.scrollTo(0, 0); },
   mic() {
     if (state.listening) { phone.stopListening(); return false; }
     if (!phone) { notice("Voice works in the installed app."); return false; }
@@ -938,6 +951,8 @@ const ACTIONS = {
   "pick-type": value => { state.pick = {...state.pick, type: value}; },
   "edit-counter": () => { ACTIONS.page("spot"); Object.assign(state, {spot: "Mess", spotForm: "menu"}); },
   ways: value => { const d = state.draft; d.ways = d.ways === +value && !namesIn(d.split).length ? null : +value; d.split = ""; },
+  "split-with": value => { const d = state.draft, names = namesIn(d.split), on = names.some(n => n.toLowerCase() === value.toLowerCase()); d.ways = null; d.split = (on ? names.filter(n => n.toLowerCase() !== value.toLowerCase()) : [...names, value]).join(", "); },
+  payer: value => { Object.assign(state.draft, {payer: value, shares: {}}); },
   payday: () => { state.payday = !state.payday; },
   "drop-payday": () => { store.payday = null; state.payday = false; save(); notice("Removed"); },
   import: value => { ACTIONS.page("statement"); state.file = {from: value}; },
@@ -961,7 +976,7 @@ const ACTIONS = {
   semester: () => { state.semester = !state.semester; },
   "drop-semester": () => { store.semesters.pop(); state.semester = false; save(); notice("Removed"); },
   new: value => { startDraft({kind: value, category: value === "money" ? "Other" : "Food", back: state.page, items: value === "money" ? [] : [{...draftItem(), open: true, more: true}]}); },
-  meal: value => { Object.assign(state, {page: "ai", meal: value, trouble: null}); window.scrollTo(0, 0); },
+  "open-meal": value => { const {day} = state; ACTIONS.page("meal"); Object.assign(state, {bowl: value, day}); },
   day: value => { state.day = dayStart(state.day ?? Date.now(), +value); },
   back: () => { goBack(); return false; },
   search: value => { ACTIONS.page("search"); state.query = value || ""; if (!value) setTimeout(() => $('[name="query"]')?.focus(), 0); },
@@ -1052,7 +1067,7 @@ const ACTIONS = {
   save: () => { finishDraft(); return false; },
   cancel: () => leaveDraft(),
   "drop-also": value => { state.draft.also.splice(+value, 1); },
-  "edit-text": () => { state.typed = state.draft.said; closeDraft(); state.page = "ai"; },
+  "edit-text": () => { state.typed = state.draft.said; closeDraft(); state.page = addPage(); },
   delete: () => { const old = store.entries.find(e => e.id === state.draft.id); const shares = deleteEntry(old.id); closeDraft(); state.deleted = [old, shares]; notice("Deleted", "deleted"); }};
 ACTIONS.undo = (_, id) => { if (id === "draft") { if (!state.draft && state.left) { state.draft = state.left; state.left = null; notice(""); } } else if (id === "import") undoImport(); else if (id === "saving") bringGoal(); else if (id === "again") { store.notAgain = store.notAgain.filter(k => k !== state.offAgain); save(); notice(""); } else if (id === "shortcut") { store.shortcuts.splice(state.oldShortcut[0], 0, state.oldShortcut[1]); save(); notice(""); } else if (id === "label") { bringLabel(); save(); notice("Put back"); } else if (id === "deleted") { const [old, shares] = state.deleted; store.moves = [...store.moves, ...shares].sort((a, b) => b.at - a.at); saveEntry(old); notice("Put back"); }
   else if (id === "category") { const {name, budget, was} = state.dropped; store.categories.push(name); applyCategories(); for (const x of was) x.category = name; if (budget) store.budgets[name] = budget; save(); notice("Put back"); } else { for (const e of store.entries.filter(e => e.id.startsWith(`${id}-`))) deleteEntry(e.id); deleteEntry(id); notice("Removed"); } };
@@ -1186,7 +1201,15 @@ document.addEventListener("input", event => {
   const {name, value} = event.target;
   if (name === "typed") { state.typed = value; grow(event.target); event.target.form.classList.toggle("has-text", Boolean(value.trim())); }
   if (name === "text" && state.draft) state.draft.text = value;
-  if (name === "split" && state.draft) { state.draft.split = value; $(".split").textContent = splitNote(state.draft); }
+  if (name === "split" && state.draft) { Object.assign(state.draft, {split: value, ways: null}); $(".owing").innerHTML = splitRows(state.draft); const names = namesIn(value).map(n => n.toLowerCase()); $(".counted").hidden = names.length > 0;
+    for (const chip of document.querySelectorAll(".known button")) chip.setAttribute("aria-pressed", names.includes(chip.dataset.value.toLowerCase())); $(".split").textContent = splitNote(state.draft); }
+  if (name === "share" && state.draft) {  // the others' equal shares follow
+    const d = state.draft, mine = event.target.dataset.who;
+    d.shares = {...d.shares};
+    if (value === "" || !(+value >= 0)) delete d.shares[mine]; else d.shares[mine] = Math.min(+value, MOST);
+    for (const box of document.querySelectorAll('[name="share"]')) if (box !== event.target && d.shares[box.dataset.who] === undefined) box.value = shareOf(d, box.dataset.who);
+    $(".split").textContent = splitNote(d);
+  }
   if (name === "query") { Object.assign(state, {query: value, shown: 15}); $(".found").innerHTML = found(); }
   if (name === "search") {  // only the list below the box changes, so typing isn't interrupted
     const box = event.target.closest("[data-item]"), item = state.draft.items[box.dataset.item];
@@ -1199,7 +1222,7 @@ document.addEventListener("change", event => {
   const {name, value} = event.target, d = state.draft, box = event.target.closest("[data-item]");
   const row = event.target.closest("[data-row]");
   if (row) { const r = state.file.rows[+row.dataset.row]; r[name] = value; r.on = r.changed = true; return setTimeout(drawKeepingFocus, 0); }
-  if (event.target.closest("form") || ["search", "typed", "text", "split"].includes(name)) return;
+  if (event.target.closest("form") || ["search", "typed", "text", "split", "share"].includes(name)) return;
   const amountGiven = value === "" || !(+value >= 0) ? null : Math.min(+value, box ? 99999 : MOST);
   if (name === "day") state.day = value ? Math.min(new Date(`${value}T04:00`).getTime(), dayStart()) : null;
   else if (name === "price") { d.price = amountGiven; d.suggested = null; }
@@ -1313,9 +1336,9 @@ window.goBack = () => {
   if (sheetBox.open) { sheetBox.close(); return true; }
   if (broken) return false;
   const up = UP[state.page], menu = state.page === "scan" && state.scanFor, before = trail.at(-1), hidden = {calories: "money", money: "food"}[store.tracks];
-  if (state.draft) leaveDraft(); else if (menu) { if (menu === "mess") ACTIONS.page("mess"); else ACTIONS.spot("", menu); } else if (state.page === "ai" && state.typing && !state.typed.trim()) state.typing = false; else if (before && tabOf(before.page) !== hidden && (before.page !== "spot" || spotNamed(before.spot))) {
+  if (state.draft) leaveDraft(); else if (menu) { if (menu === "mess") ACTIONS.page("mess"); else ACTIONS.spot("", menu); } else if (["ai", "meal"].includes(state.page) && state.typing && !state.typed.trim()) state.typing = false; else if (before && tabOf(before.page) !== hidden && (before.page !== "spot" || spotNamed(before.spot))) {
     trail.pop();
-    ACTIONS.page(before.page); Object.assign(state, {spot: before.spot, labelled: before.label, month: before.month, scrollTo: before.top});
+    ACTIONS.page(before.page); Object.assign(state, {spot: before.spot, labelled: before.label, bowl: before.bowl, day: before.day ?? null, month: before.month, scrollTo: before.top});
     if (before.pick) ACTIONS.pick(before.pick);
   } else if (state.pick) state.pick = null; else if (up) ACTIONS.page(up); else if (state.page !== "ai") ACTIONS.page("ai"); else return false;
   here = null;  // what was just left isn't a page to return to

@@ -171,6 +171,7 @@ function unitWeight(food, unit) {
   if (unit === "gram") return [1, true];
   if (unit === "katori" && katori && !(food && isPackaged(food))) return [katori, true];
   if (food) {
+    if (food.size && (food.size === `1 ${unit}` || unit === "scoop" && food.size === "1 sachet")) return [food.pack_g, !food.rough];  // protein powder: the maker's own scoop
     if (unit === "slice" && food.slices) return [food.serving_g / food.slices, true];
     if (unit === "serving" && food.serving_g) return [food.serving_g, true];
     if (unit === "piece" && isPackaged(food) && food.pack_g && !portionOf(food.category, unit)) return [food.pack_g, !food.rough];
@@ -186,6 +187,7 @@ function unitsFor(food) {
   if (!food) return ["piece", "plate", "bowl", "katori", "cup", "glass", "pack", "serving", "gram"];
   if (isPackaged(food)) {
     if (food.category === "JUICE") return ["pack", "glass", "cup", "gram"];
+    if (food.size === "1 scoop") return ["scoop", "gram"];
     return ["pack", ...["piece", "serving"].filter(u => portionOf(food.category, u)), "gram"];
   }
   const words = wordsOf(food.name), sizes = [...new Set(PORTIONS.filter(([w, u]) => w && ["slice", "scoop", "spoon", "cup"].includes(u) && words.some(x => same(w, x))).map(p => p[1]))];

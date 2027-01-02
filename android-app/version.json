@@ -1,9 +1,12 @@
 {
- "code": 27,
- "name": "3.6",
- "size": 1522767,
- "sha256": "14dd0cb51a383cda616947c486fd05f18bd2d35be3bf17a49d5609e8d628f040",
+ "code": 29,
+ "name": "3.8",
+ "size": 1535055,
+ "sha256": "344017924cff4ab8a6f04890b1c3fdcc7f48e3b869b637b75d41817cc0c5ebf3",
  "news": [
-  "easyTrack updates itself: it tells you when there is a newer version, and installs it in one tap."
+  "Split a bill by name: each person's share is added to Lent and borrowed with the amount, also when someone else paid.",
+  "Say it in one go, as in \"dinner 600 split with Rahul 200 and Priya 150\" or \"Rahul paid 600 for dinner, split with me\".",
+  "Amul under Eateries has a full menu in groups, with updated prices and the calories from the labels.",
+  "The Whole Truth protein powders, logged by the scoop."
  ]
 }

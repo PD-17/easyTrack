@@ -2,7 +2,7 @@
 const EMPTY = {entries: [], shortcuts: [], goals: {kcal: null, budget: null}, budgets: {}, recurring: [], notAgain: [], foods: [], moves: [], balance: null, categories: [], weights: [], water: {}, hide: [], turnedOn: [], savings: [], body: null, method: null, semesters: [], ready: false, tracks: "both",
   mess: {}, katori: null, names: {}, payday: null, skipped: [], labels: {sodexo: {said: "Sodexo", name: "ANC", category: "Food", part: true}, vendingbrothers: {said: "Vending Brothers", name: "Vendi", category: "Food", part: true}},  // skipped: lines of a statement the person left out
   // Places on campus, with what they sell. The prices are from the person's own screenshot of 27 Dec 2026, and change as they log.
-  spots: [["Redi", [["Maggi", 40]]], ["ANC"], ["FM"], ["Cnot", [["Choco lava", 50]]], ["Amul", [["Yoghurt", 30], ["Lassi", 25], ["Chaas", 25]]], ["Vendi"], ["Mess"]].map(([name, menu = []]) => ({name, menu: menu.map(([name, price]) => ({name, price}))}))};
+  spots: [["Redi", [["Maggi", 40]]], ["ANC"], ["FM"], ["Cnot", [["Choco lava", 50]]], ["Amul"], ["Vendi"], ["Mess"]].map(([name, menu = []]) => ({name, menu: menu.map(([name, price]) => ({name, price}))}))};
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // In the app the log is in a database on the Android side (Log.java): a row for each entry and each move of money, and one for
@@ -169,7 +169,7 @@ function readBackup(text) {
     entries: data.entries.filter(e => number(e?.at) !== null).map(e => ({
       id: words(e.id, 40).replace(/[^\w-]/g, "") || newId(), at: e.at, text: words(e.text, 500),
       kind: ["both", "calories", "money"].includes(e.kind) ? e.kind : "both", price: number(e.price), ...(METHODS.includes(e.method) && {method: e.method}),
-      ...(positive(e.bill) && {bill: e.bill}), ...Object.fromEntries(["spot", "ref", "payee"].map(f => [f, words(e[f], 80)]).filter(f => f[1])), ...(typeof e.label === "string" && {label: e.label.slice(0, 40)}),
+      ...(positive(e.bill) && {bill: e.bill}), ...Object.fromEntries(["spot", "ref", "payee", "payer", "among"].map(f => [f, words(e[f], f === "among" ? 300 : 80)]).filter(f => f[1])), ...(typeof e.label === "string" && {label: e.label.slice(0, 40)}),
       category: Object.hasOwn(CATEGORIES, e.category) ? e.category : "Other",
       items: itemsIn(e.items)})).sort((a, b) => b.at - a.at),
     shortcuts: (Array.isArray(data.shortcuts) ? data.shortcuts : []).slice(0, 100).map(s => ({

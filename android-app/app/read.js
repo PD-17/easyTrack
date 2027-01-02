@@ -127,7 +127,7 @@ const NUMBER_WORDS = {a: 1, an: 1, one: 1, ek: 1, two: 2, do: 2, three: 3, teen:
 const UNIT_WORDS = {plate: "plate", plates: "plate", bowl: "bowl", bowls: "bowl", katori: "katori", katoris: "katori", cup: "cup",
   cups: "cup", glass: "glass", glasses: "glass", pack: "pack", packs: "pack", packet: "pack", packets: "pack", piece: "piece",
   slice: "slice", slices: "slice", scoop: "scoop", scoops: "scoop", spoon: "spoon", spoons: "spoon", tablespoon: "spoon", tablespoons: "spoon", tbsp: "spoon",
-  can: "pack", cans: "pack", tin: "pack", bottle: "pack", bottles: "pack", pieces: "piece", pcs: "piece", serving: "serving", servings: "serving"};
+  can: "pack", cans: "pack", tin: "pack", bottle: "pack", bottles: "pack", sachet: "pack", sachets: "pack", pieces: "piece", pcs: "piece", serving: "serving", servings: "serving"};
 const SPENDING = {
   Travel: /\b(auto|rickshaw|cab|taxi|uber|ola|rapido|bus|metro|train|petrol|diesel|fuel|parking|toll|flight|ticket to)\b/,
   Bills: /\b(rent|recharge|electricity|internet|wifi|fees?|subscription|bill|netflix|spotify|deposit|membership)\b/,
@@ -242,7 +242,7 @@ function readSimply(said) {
   // Food and something else in one sentence: the other purchases are kept apart, with their own category
   const apart = also.filter(a => a.price > 0);
   unless(!items.length || apart.length < also.length || apart.some(a => foodIn(a.text.toLowerCase())));
-  for (const i of items) unless(!exactFood(i.name, i.brand) && !packetNamed(i.name, i.brand) && !brandOnly(i) || i.unit !== "gram" && i.quantity > 12 && !COUNTED.test(i.name));
+  for (const i of items) unless(!exactFood(i.name, i.brand) && !packetNamed(i.name, i.brand) && !brandOnly(i) && !whichPowder(i) || i.unit !== "gram" && i.quantity > 12 && !COUNTED.test(i.name));
   return {items, total: Math.round((total - apart.reduce((all, a) => all + a.price, 0)) * 100) / 100, category: "Food", daysAgo, also: apart, sure};
 }
 
@@ -332,7 +332,9 @@ function tidy(data) {
 // {items, total, category, daysAgo, problem}. Every item gets food (the match or null) and options (likely foods).
 // Phones write some brands in their own way
 const HEARD_BRANDS = [[/\b(?:too|to)[ -]?yumm?y?\b|\b(?:two|2)[ -]?yumm?\b/gi, "too yumm"], [/\b(?:the )?theat(?:re|er) projects?\b/gi, "theatre project"], [/\b(?:lay'?s|lace|lase)(?= (?:chips|magic|masala|classic|cream|american|spanish|tomato|salted|blue|green|red|yellow|chil|west|hot|maxx|gourmet|wafer|korean))/gi, "lays"],
-  [/\bdoritoe?s?\b/gi, "doritos"], [/\bkur ?kur[ea]y?\b/gi, "kurkure"], [/\bmad angels?\b/gi, "mad angles"], [/\buncle chipp?s?\b/gi, "uncle chipps"], [/\btri ?cone\b/gi, "tricone"]];
+  [/\bdoritoe?s?\b/gi, "doritos"], [/\bkur ?kur[ea]y?\b/gi, "kurkure"], [/\bmad angels?\b/gi, "mad angles"], [/\buncle chipp?s?\b/gi, "uncle chipps"], [/\btri ?cone\b/gi, "tricone"],
+  // "15g" and "24g protein" after this name are two ranges of its powders, not grams eaten
+  [/\b(?:the )?whole ?truth\b|\btwt\b/gi, "whole truth"], [/\bwhole truth ((?:[a-z]+ ){0,4}?)15 ?g(?:ms?|rams?)?\b(?: protein)?/gi, "whole truth $1lighter"], [/\bwhole truth ((?:[a-z]+ ){0,4}?)2[45] ?g(?:ms?|rams?)?\b(?: protein)?/gi, "whole truth $1protein"]];
 // "cream and onion" is one flavour, so it isn't split into two foods
 const FLAVOURS = [[/\b(cream|cheese|salt|herbs?|hot|cookies|fruit|spicy|sea salt|vanilla)\s*(?:&|and|n|'n'|’n’)\s*(?=(?:onions?|caramel|pepper|sweet|cream|nuts?|icy|vinegar|strawberry)\b)/gi, "$1 n "]];
 // Products people name without the company
@@ -361,12 +363,23 @@ async function readEntry(said, key, ask = false) {
   return {...entry, problem, smart};
 }
 
+// "1 scoop whole truth protein" leaves the flavour open: the brand's powders to choose from, or null. Only the person knows, so Gemini isn't asked.
+const POWDER_WORDS = new Set("protein powder whey isolate concentrate shake milkshake plant sachet".split(" "));
+function whichPowder({name, brand, unit}) {
+  const exact = exactFood(name, brand), said = name.toLowerCase(), scoop = unit === "scoop" && /\bprotein\b/.test(said);
+  if (!brand || !scoop && !/\b(?:powder|whey|isolate|concentrate|shake)\b/.test(said) || exact && (!scoop || exact.category === "PROTEIN POWDER")) return null;
+  if (!wordsOf(said).every(w => POWDER_WORDS.has(w) || wordsOf(brand).some(other => same(w, other)))) return null;
+  const plant = /\bplant\b/.test(said), powders = FOODS.filter(f => f.size && !f.version_of && f.category === "PROTEIN POWDER" && brandNamed(f, brand) && (!plant || f.words.includes("plant")));
+  return powders.length ? powders : null;
+}
+
 async function matchFoods(entry, key, smart) {
   const unsure = [];
   for (const item of entry.items) {
-    item.food = exactFood(item.name, item.brand) || packetNamed(item.name, item.brand);
-    item.options = candidates(item.name, item.brand);
-    if (!item.food && item.options.length && !brandOnly(item)) unsure.push(item);
+    const powders = whichPowder(item);
+    item.food = powders ? null : exactFood(item.name, item.brand) || packetNamed(item.name, item.brand);
+    item.options = powders || candidates(item.name, item.brand);
+    if (!item.food && !powders && item.options.length && !brandOnly(item)) unsure.push(item);
   }
   if (smart && unsure.length) {
     const questions = unsure.map((item, n) => `Question ${n + 1}: they ate "${item.name}"\n` +

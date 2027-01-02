@@ -66,6 +66,9 @@ div.wide { width: auto; }
 .edit .edit.edit { margin: 0; padding: 0; background: none; }
 .chips, .pills { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .chips button { text-align: left; }
+.split-by, .owing { display: grid; gap: var(--s3); }
+.owing:empty { display: none; }
+.split-by .ask { margin-bottom: var(--s2); }
 .chips [aria-pressed="true"] { background: var(--text); color: var(--ink); font-weight: 700; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -258,6 +261,9 @@ main > .top { margin-bottom: calc(-1 * var(--s2)); }
 .trio .note { order: 1; margin-top: var(--s1); min-height: 1.2em; font-size: 0.875rem; }
 .trio .goal { --tint: var(--food); }
 .trio + .trio { margin-top: calc(-1 * var(--s2)); }
+.meals h3 .link { flex: 1; justify-content: flex-start; gap: 0.15rem; margin: 0; text-decoration: none; }
+.meals h3 .link svg { width: 1rem; height: 1rem; }
+.meals h3 .link ~ .link { flex: none; text-decoration: underline; margin-right: var(--s2); }
 .meals { display: grid; gap: var(--s1); }
 .meals .panel { gap: 0; }
 .meals .panel > h3 { margin-bottom: 0; }

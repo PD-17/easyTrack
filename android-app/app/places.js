@@ -5,6 +5,8 @@
 // onlyListed: the calories of anything not in foods depend on a size or recipe we don't know, so they're left empty instead of guessed.
 // crusts: groups that share one note, since they're the same pizzas on another base.
 // made: whole portions with calories of their own, by the name they're logged under.
+// brand: everything there is made by this company, so "chaas" is its chaas.
+// instead: what this menu takes the place of, if its price is still the one it came with.
 // bought: sold there, but not a food. whole: a whole mess meal, which brings that day's menu with it.
 // Domino's, veg only, 2 Jan 2027. Prices: the menu on dominos.co.in, plus the 5% GST that's added to every bill. Calories: Domino's nutrition booklet,
 // m.dominos.co.in/jfl-discovery-ui/en/pwa/nutritional-info. It counts a serving, which is all of a regular, half a medium and a quarter of a large.
@@ -87,8 +89,31 @@ Drinks: Alphonso Mango Juice 300 ml 70
 Drinks: Water 500 ml 30`};
 })();
 
+// Amul, veg, 2 Jan 2027. What it's called and costs comes from packets.txt, the first size of each. Left out: what has no known price, and big packs such as chocolate bars, since nobody has all of one at a time. Typing those works.
+const AMUL = (() => {
+  const foods = {}, lines = [], groups = {
+    Lassi: "Rose Lassi, Pineapple Lassi, High Protein Plain Lassi, High Protein Rose Lassi",
+    Buttermilk: "Masti Buttermilk, High Protein Buttermilk",
+    "Milk drinks": "Kool Kesar, Kool Elaichi, Kool Badam, Kool Rose, Kool Cafe, Kool Koko, Kool Thandai, Velvett Chocolate Drink, Lactose Free Milk, Camel Milk",
+    "Protein drinks": "Kool Protein Milkshake Chocolate, Kool Protein Milkshake Coffee, Kool Protein Milkshake Kesar, Kool Protein Milkshake Vanilla, High Protein Blueberry Shake, High Protein Milk, Whey Protein, Chocolate Whey Protein",
+    Yoghurt: "Blueberry Yoghurt, Mango Yoghurt, Elaichi Shrikhand, Kesar Shrikhand, Wild Berry Frozen Yoghurt"};
+  const ices = FOODS.filter(f => f.size && !f.version_of && f.brand === "Amul" && f.category === "ICEREAMES" && f.price_inr).map(f => f.name.slice(5));
+  const kind = (name, words) => { groups[name] = ices.filter(n => words.test(n)).join(", "); };
+  kind("Cones", /\bCone\b/);
+  groups["Ice cream cups"] = ices.filter(n => !/\b(?:Cone|Kulfi|Bar|Chocobar|Sandwich|Frozen)\b/.test(n) && FOODS.find(f => f.name === `Amul ${n}`).size === "1 cup").join(", ");
+  kind("Ice cream bars", /\b(?:Bar|Chocobar|Sandwich)\b/); kind("Kulfi", /\bKulfi\b/);
+  for (const [group, names] of Object.entries(groups)) for (const packet of names.split(", ")) {
+    const food = FOODS.find(f => f.size && f.name === `Amul ${packet}`), name = packet.replace(" (Tricone)", "").replace(/ Ice Cream$/, group === "Ice cream cups" ? " Cup" : "");
+    foods[name] = food.name;
+    lines.push(`${group}: ${name} ${food.price_inr}`);
+  }
+  return {from: "2027-01-02", brand: "Amul", payee: /\bamul\b/i, foods, bought: [], about: "Printed prices. A campus shop may not have everything.", menu: lines.join("\n"),
+    instead: [["Yoghurt", 30], ["Lassi", 25], ["Chaas", 25]]};
+})();
+
 const PLACES = {
   "Domino's": DOMINOS,
+  Amul: AMUL,
   // Live counter, 2 Jan 2027. The cheese slice was out of stock and had no price.
   Mess: {from: "2027-01-02", menu: `Half paneer bhurji 30
 Paneer bhurji 55

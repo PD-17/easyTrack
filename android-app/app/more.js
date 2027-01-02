@@ -99,7 +99,7 @@ function peoplePage() {
     <button class="main go wide">Save</button><button type="button" ${m.id ? "" : `class="wide"`} data-do="move">Cancel</button>${m.id ? `<button type="button" class="danger" data-do="drop-move" data-id="${esc(m.id)}">Remove</button>` : ""}</form>`;
   const editing = open && MOVES[open.type]?.owed, shown = all.filter(p => p[1] || state.person === p[0]);
   return subPage("Lent and borrowed", "", `<p class="note">${[owed && `You're owed ${rupees(owed)}`, owing && `you owe ${rupees(owing)}`].filter(Boolean).join(", ").replace(/^y/, "Y")}</p>
-    ${all.length ? "" : `<p class="note">Keep track of who owes you. To share a bill, tap Split the bill on the check screen.</p>`}
+    ${all.length ? "" : `<p class="note">Keep track of who owes you. To share a bill, say who with, as in “dinner 600 split with Rahul”, or tap Split the bill on the check screen.</p>`}
     ${shown.map(([who, net, moves]) => `${line(who, state.person === who ? "" : count(moves.length, "entry").replace("entrys", "entries"), !net ? "Settled" : net > 0 ? `owes you ${rupees(net)}` : `you owe ${rupees(-net)}`, who, "person")}
       ${state.person === who ? `<div class="edit">${net && !editing ? `<button class="main" data-do="settle" data-id="${esc(who)}">${net > 0 ? "They paid you back" : "You paid back"}</button>` : ""}
         ${editing && !open.id ? form(open) : ""}${moves.map(m => open?.id === m.id ? form(m) : line(MOVES[m.type].name, [m.text, dayName(m.at)].filter(Boolean).join(" · "), rupees(m.price), m.id, "open-move")).join("")}</div>` : ""}`).join("")}
@@ -137,16 +137,67 @@ function suPage() {
     ${earlier.length ? panel("Earlier semesters", "", `<dl class="past">${earlier.map(([a, b, n]) => `<div><dt>${a ? `${day(a)} to ${dayBefore(b)}` : `Before ${day(b)}`}</dt><dd>${rupees(n)}</dd></div>`).join("")}</dl>`) : ""}`;
 }
 const namesIn = text => [...new Map(text.split(/,|&|\band\b/i).map(n => n.trim().slice(0, 50)).filter(Boolean).map(n => [n.toLowerCase(), n[0].toUpperCase() + n.slice(1)])).values()].slice(0, 30);
-const partsOf = d => d.split === undefined ? 1 : namesIn(d.split).length + 1 > 1 ? namesIn(d.split).length + 1 : d.ways || 1;  // named friends, or just a number
-const shareOf = d => Math.round(d.price / partsOf(d) * 100) / 100;
+// A bill on the check screen: d.split is the names, d.ways just a number of people, d.payer who paid if it wasn't you, and d.shares what was
+// typed for someone, by name in small letters. Yours is "". Everyone without a typed share splits the rest equally.
+const partsOf = d => { const names = d.split === undefined ? 0 : namesIn(d.split).length; return d.split === undefined ? 1 : names ? Math.max(names + 1, payerOf(d) && d.ways || 0) : d.ways || 1; };
+const payerOf = d => d.payer && namesIn(d.split || "").find(n => n.toLowerCase() === d.payer.toLowerCase()) || null;
+function shareOf(d, who = "") {
+  const key = who.toLowerCase(), typed = d.shares || {};
+  if (typed[key] !== undefined) return typed[key];
+  const set = payerOf(d) ? [] : namesIn(d.split || "").filter(n => typed[n.toLowerCase()] !== undefined).map(n => typed[n.toLowerCase()]);
+  return Math.round(Math.max(0, d.price - sum(set, n => n)) / (partsOf(d) - set.length) * 100) / 100;
+}
+const overBill = d => payerOf(d) ? shareOf(d) > d.price : sum(namesIn(d.split || ""), n => shareOf(d, n)) > d.price + 0.05;
+const listed = names => names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+// "Rahul and Priya owe you ₹200 each", "You owe Rahul ₹200"
+function whoOwes(d) {
+  const names = namesIn(d.split || ""), payer = payerOf(d);
+  if (payer) return `You owe ${payer} ${rupees(shareOf(d))}`;
+  if (!names.length) return `Friends owe you ${rupees(Math.round((d.price - shareOf(d)) * 100) / 100)}`;
+  const each = names.map(n => shareOf(d, n)), same = each.every(n => n === each[0]);
+  return same ? `${listed(names)} ${names.length > 1 ? "owe" : "owes"} you ${rupees(each[0])}${names.length > 1 ? " each" : ""}` : listed(names.map((n, i) => `${n} owes you ${rupees(each[i])}`));
+}
 
 function splitNote(d) {
-  const names = namesIn(d.split || "");
-  if (partsOf(d) === 1) return "Pick how many people shared it, or name them to track who owes you.";
+  if (partsOf(d) === 1) return "Name the people who shared it, and what they owe is added to Lent and borrowed.";
   if (!d.price) return "Enter the total first.";
-  const all = bySU(d) ? ` All ${rupees(d.price)} goes on your ${d.method}.` : "";
-  if (!names.length) return `Your share is ${rupees(shareOf(d))}. Friends owe you ${rupees(Math.round((d.price - shareOf(d)) * 100) / 100)}.${all}`;
-  return `Your share is ${rupees(shareOf(d))}. ${names.join(" and ")} ${names.length > 1 ? "owe" : "owes"} you ${rupees(shareOf(d))}${names.length > 1 ? " each" : ""}.${all}`;
+  if (overBill(d)) return `Those shares add up to more than ${rupees(d.price)}.`;
+  return `Your share is ${rupees(shareOf(d))}. ${whoOwes(d)}, saved under Lent and borrowed.${bySU(d) && !payerOf(d) ? ` All ${rupees(d.price)} goes on your ${d.method}.` : ""}`;
+}
+
+// Who paid, and what each one owes
+function splitRows(d) {
+  const names = namesIn(d.split || ""), payer = payerOf(d);
+  if (!names.length || !d.price) return "";
+  const share = (label, who) => `<label>${esc(label)}<input name="share" data-who="${esc(who.toLowerCase())}" type="number" inputmode="decimal" min="0" step="any" max="${MOST}" value="${shareOf(d, who)}"></label>`;
+  return `<div><p class="ask">Who paid?</p>${chips("Who paid", [["", "You"], ...names.map(n => [n, n])], payer || "", "payer")}</div>
+    <div class="grid">${payer ? share("Your share (₹)", "") : names.map(n => share(`${n} owes (₹)`, n)).join("")}</div>`;
+}
+
+// Everyone you've lent to or borrowed from, the last one first
+const friendsLately = () => people().filter(p => p[0] !== "Friends").sort((a, b) => Math.max(...b[2].map(m => m.at)) - Math.max(...a[2].map(m => m.at))).slice(0, 6).map(p => p[0]);
+function splitBox(d) {
+  const names = namesIn(d.split).map(n => n.toLowerCase()), known = friendsLately();
+  return `<div class="split-by"><label>Split with<input name="split" maxlength="300" autocomplete="off" value="${esc(d.split)}" placeholder="Rahul, Priya"></label>
+    ${known.length ? `<div class="chips known" role="group" aria-label="People you've shared with">${known.map(n => `<button data-do="split-with" data-value="${esc(n)}" aria-pressed="${names.includes(n.toLowerCase())}">${esc(n)}</button>`).join("")}</div>` : ""}
+    <div class="owing">${splitRows(d)}</div>
+    <div class="counted" ${names.length ? "hidden" : ""}><p class="ask">Or only count them</p><div class="chips" role="group" aria-label="Split between">${[2, 3, 4, 5].map(n => `<button data-do="ways" data-value="${n}" aria-pressed="${!names.length && d.ways === n}">÷${n}</button>`).join("")}</div></div>
+    <p class="note split" aria-live="polite">${esc(splitNote(d))}</p></div>`;
+}
+
+// What others owe for an entry, back on the check screen: {price, split, ways, payer, shares}, or null if a share was changed by hand since
+function splitAgain(entry, shares) {
+  const bill = Math.round((entry.price + sum(shares, m => m.price)) * 100) / 100, near = (a, b, by = 0.02) => Math.abs(a - b) < by, [only] = shares;
+  if (entry.payer) {
+    const split = entry.among || entry.payer, equal = near(entry.price, entry.bill / (namesIn(split).length + 1));
+    return shares.length === 1 && only.type === "borrowed" && only.who.toLowerCase() === entry.payer.toLowerCase() && near(only.price, entry.price) ? {price: entry.bill, split, payer: entry.payer, shares: equal ? {} : {"": entry.price}} : null;
+  }
+  const whole = entry.bill && near(entry.bill, bill, 0.1) ? entry.bill : bill, ways = shares.length === 1 && only.who === "Friends" && entry.price ? Math.round(bill / entry.price) : 0;
+  if (ways >= 2 && ways <= 9 && near(bill / ways, entry.price)) return {price: whole, split: "", ways};
+  if (shares.some(m => m.type !== "lent" || m.who === "Friends")) return null;
+  const equal = shares.every(m => near(m.price, entry.price));
+  return equal || entry.bill === whole ? {price: whole, split: shares.map(m => m.who).join(", "), shares: equal ? {} : Object.fromEntries(shares.map(m => [m.who.toLowerCase(), m.price]))} : null;
 }
 
 const INCOME = /\b(salary|stipend|pocket money|allowance|income|bonus|scholarship|cash ?back|refund|rebate)\b/i;
@@ -459,7 +510,7 @@ async function foundBarcode(code) {
 }
 
 function logPacket(food) {
-  startDraft({text: food.name, scanned: true, back: "ai", kind: store.tracks === "money" ? "money" : store.tracks, items: store.tracks === "money" ? [] : [portionOfPacket(food)],
+  startDraft({text: food.name, scanned: true, back: addPage(), kind: store.tracks === "money" ? "money" : store.tracks, items: store.tracks === "money" ? [] : [portionOfPacket(food)],
     price: store.tracks === "calories" ? null : food.price_own ?? null});
   suggestPrice();
   draw();
@@ -511,12 +562,12 @@ async function usePhoto(picture, width, height) {
   }
   if (seen.kind === "food") {
     if (store.tracks === "money") { ACTIONS.page("scan"); return say("That's food. Turn on calories in Settings to log it."); }
-    startDraft({text: seen.items.map(i => i.name).join(", "), back: "ai", kind: "calories", about: "From your photo. The foods and amounts are guesses, so check each one.", items: seen.items.map(i => Object.assign(draftItem(i), {typical: true}))});
+    startDraft({text: seen.items.map(i => i.name).join(", "), back: addPage(), kind: "calories", about: "From your photo. The foods and amounts are guesses, so check each one.", items: seen.items.map(i => Object.assign(draftItem(i), {typical: true}))});
     return draw();
   }
   const foods = seen.items.length && store.tracks !== "money";
   if (!foods && store.tracks === "calories") { ACTIONS.page("scan"); return say("That bill has no food to log."); }
-  startDraft({text: seen.shop || "Bill", scanned: true, back: "ai", kind: foods ? store.tracks : "money", price: store.tracks === "calories" ? null : seen.total || null, category: seen.items.length ? "Food" : seen.category, items: foods ? seen.items.map(i => draftItem(i)) : []});
+  startDraft({text: seen.shop || "Bill", scanned: true, back: addPage(), kind: foods ? store.tracks : "money", price: store.tracks === "calories" ? null : seen.total || null, category: seen.items.length ? "Food" : seen.category, items: foods ? seen.items.map(i => draftItem(i)) : []});
   draw();
 }
 

@@ -179,7 +179,7 @@ Black Currant Cone (Tricone) | 240 3.3 23.8 12.6 /77 | O | 77@30 | amul black cu
 Belgian Chocolate Cone (Tricone) | 265 3.3 29 17.3 /77 | LM | 77@50 | amul belgian chocolate cone, amul belgian chocolate
 Kesar Pista Cone (Tricone) | 241 3.9 24.4 15.9 /77 | M | 77@40 | amul kesar pista cone
 Pista Badam Cone (Tricone) | 320 4.6 32.2 19.2 | M | 77@35 | amul pista badam, amul pista badam cone
-Gold Butterscotch Cone (Tricone) | 280 3.7 24.7 16.4 /78 | M | 78@45 | amul gold butterscotch cone
+Gold Butterscotch Cone (Tricone) | 280 3.7 24.7 16.4 /78 | M | 78@40 | amul gold butterscotch cone
 Dark Chocolate Cone (Tricone) | 207.5 3.2 21.1 13.5 /77 | O | 77@45 | amul dark chocolate cone
 Double Chocolate Cone (Tricone) | 262 4.1 27 15.5 /77 | S | 77@40 | amul double chocolate cone
 Gold Chocolate Cone (Tricone) | 265 3.3 29 17.3 /77 | S | 77@50 | amul gold chocolate cone
@@ -197,17 +197,17 @@ Mawa Malai Kulfi | 162 2.3 12.3 11.8 /50 | O | ~50@30 | amul mawa kulfi
 Bombay Dry Fruit Kulfi | 262 5.74 22.1 17 | O | ~48@25 | amul bombay kulfi, amul dry fruit kulfi
 Aamras Kulfi | 170 2.2 23.2 7.8 | O | ~48@20 | amul mango kulfi
 Shahi Gulkandi Kulfi | 236 4.3 23.6 13.8 | O | 47@- | amul gulkand kulfi
-Matka Kulfi Shahi Pista | 233 4.4 21.9 14.4 | S | ~60@65 | amul matka kulfi
+Matka Kulfi Shahi Pista | 233 4.4 21.9 14.4 | S | ~60@50 | amul matka kulfi
 Coffee Bar | 158 1.8 11.8 11.8 /49 | MO | 49@20 | amul coffee ice cream bar
 Chocobar Probiotic Gold | 138 1.6 9.7 10.4 /42 | MO | 42@25 | amul chocobar, amul choco bar, amul chocolate bar ice cream, chocobar, choco bar
-Dark Chocobar | 333.3 4.5 24.5 24 | O | ~42@25 | amul dark chocobar
+Dark Chocobar | 333.3 4.5 24.5 24 | O | ~42@20 | amul dark chocobar
 Epic Almond Gold Bar | 205 2.3 14.4 15.7 /55 | MO | 55@100 | amul epic, amul epic almond, amul epic choco almond
 Epic Choco Truffle Bar | 339 7.1 41.1 15.5 | O | 55@100 | amul epic truffle, amul epic choco truffle
 Epic Strawberry Twist Bar | 205 2.3 14.4 15.7 /55 | S | 55@100 | amul epic strawberry
 Frostik Gold Bar | 421 4.4 28.7 33 | LO | ~61@45 | amul frostik, amul frostik gold
 Dark Frostik Bar | 408.3 4.5 24.7 32.3 | O | ~60@40 | amul dark frostik, amul frostik dark chocolate
 Ice Lickz Orange | 48 0 12.1 0 /54 | MO | 54@- | amul orange bar, amul ice lickz, amul orange candy
-Vanilla Ice Cream | 215 3.7 20.8 13 | MO | 67@-=1 cup ~270@95=500 ml tub ~540@195=1 L tub | amul vanilla, amul vanilla royale, amul ice cream, amul vanilla magic
+Vanilla Ice Cream | 215 3.7 20.8 13 | MO | 67@-=1 cup ~270@95=500 ml tub ~540@180=1 L tub | amul vanilla, amul vanilla royale, amul ice cream, amul vanilla magic
 Strawberry Ice Cream | 215 3.7 20.8 13 | M | 67@-=1 cup | amul strawberry
 Chocolate Ice Cream | 222 4.4 24.4 12.2 | MO | 67@-=1 cup |
 Butterscotch Ice Cream | 251 4.1 26 14.5 | LMO | 67@40=1 cup ~270@115=500 ml tub ~400@200=750 ml tub ~540@215=1 L tub | amul butterscotch, amul butterscotch bliss, amul butterscotch gold, amul gold butterscotch bliss
@@ -220,7 +220,7 @@ Kaju Draksh Ice Cream | 250 4.6 24.1 15.1 | LM | ~54@30=1 cup | amul kaju draksh
 Kesar Pista Royale Ice Cream | 233 4.6 21.2 14.7 | M | 67@-=1 cup | amul kesar pista, amul kesar pista ice cream
 Tutti Frutti Ice Cream | 197 3.5 20.2 11.4 | M | 67@-=1 cup ~540@260=1 L tub | amul tutti frutti
 Vanilla Gold Ice Cream | 216 3.7 20.9 13 | MO | 67@-=1 cup ~540@230=1 L tub | amul vanilla gold
-Fruit n Nut Fantasy Ice Cream | 226 4 23.6 13.6 | LMO | 69@50=1 cup ~270@120=500 ml tub ~540@230=1 L tub | amul fruit n nut ice cream, amul fruit and nut ice cream, amul fruit n nut fantasy
+Fruit n Nut Fantasy Ice Cream | 226 4 23.6 13.6 | LMO | 69@50=1 cup ~270@120=500 ml tub ~540@210=1 L tub | amul fruit n nut ice cream, amul fruit and nut ice cream, amul fruit n nut fantasy
 American Nuts Ice Cream | 237 4.3 22.9 14.3 | MO | 67@35=1 cup | amul american nuts
 Golden Pearl Ice Cream | 157 2.7 16.5 9 /67 | M | 67@35=1 cup | amul golden pearl
 Coffee Ice Cream | 166 3.3 17.2 10.1 /67 | M | 67@40=1 cup |
@@ -240,8 +240,8 @@ Caramel Chocolate Gold Ice Cream | 228 3.7 26.9 12.1 | LO | 67@-=1 cup ~540@260=
 Choco Crackle Ice Cream | 248 4.8 27 14 | O | 67@-=1 cup ~540@250=1 L tub | amul chocolate crackle, amul choco crackle
 Tiramisu Gold Ice Cream | 227 3.8 26.5 12.2 | O | 67@50=1 cup ~540@350=1 L tub | amul tiramisu
 Afghan Dry Fruit Ice Cream | 226 4 23.6 13.6 | O | ~54@25=1 cup | amul afghan dry fruit, amul dry fruit ice cream
-Tru Santra Mantra Ice Cream | 216.4 3.7 25.7 11 | O | 67@50=1 cup ~540@300=1 L tub | amul santra, amul orange ice cream
-Tru Chikoo Charm Ice Cream | 213 3.8 24.6 11.1 | O | 67@50=1 cup ~540@300=1 L tub | amul chikoo
+Tru Santra Mantra Ice Cream | 216.4 3.7 25.7 11 | O | 67@50=1 cup ~540@270=1 L tub | amul santra, amul orange ice cream
+Tru Chikoo Charm Ice Cream | 213 3.8 24.6 11.1 | O | 67@50=1 cup ~540@270=1 L tub | amul chikoo
 Tru Sitaphal Bliss Ice Cream | 156 2.7 19 7.9 /67 | O | 67@50=1 cup ~540@300=1 L tub | amul sitaphal
 Tru Mango Ice Cream | 213 3.8 24.6 11.1 | S | 67@50=1 cup ~540@300=1 L tub |
 Tru Guava Ice Cream | 213 3.8 24.6 11.1 | S | 67@50=1 cup ~540@300=1 L tub | amul guava ice cream
@@ -256,10 +256,19 @@ Roasted Almond Ice Cream | 237 4.3 22.9 14.3 | S | 67@-=1 cup ~540@300=1 L tub |
 Moroccan Dry Fruit Ice Cream | 226 4 23.6 13.6 | S | 67@-=1 cup ~540@300=1 L tub |
 
 [Amul | CHOCOLATE]
-Milk Chocolate | 545 8.4 57.4 31.4 | LO | 150@180 | amul smooth and creamy chocolate
-Dark Chocolate | 521 6.4 51.4 33.1 | LO | 150@180 40@- | amul dark chocolate bar, amul 55 dark chocolate
+Milk Chocolate | 548 9.8 51.5 34.7 | M | 150@180 | amul smooth and creamy chocolate, amul chocolate
+Dark Chocolate | 521 6.4 51.4 33.1 | LMO | 150@180 40@- | amul dark chocolate bar, amul 55 dark chocolate
+Fruit n Nut Dark Chocolate | 499 7.2 46.7 32.5 | MO | 150@180 | amul fruit n nut chocolate, amul fruit and nut chocolate
+Velvett Milk Chocolate | 528 6 39.8 37.9 | LM | 150@200 | amul velvet milk chocolate, amul velvett, amul velvett chocolate
+Belgian Chocolate Bar | 551 8.7 51.2 35.3 | M | 125@160 | amul belgian chocolate bar, amul belgian milk chocolate
+Tropical Orange Chocolate | 533 5.7 61.1 29.5 | M | 150@180 | amul orange chocolate
 Bitter Chocolate 75% | 538 9.6 37.4 39.8 | O | 150@180 | amul bitter chocolate, amul 75 dark chocolate
-Bitter Intense Chocolate 90% | 523 12.8 32.8 39.5 | O | 150@180 | amul 90 dark chocolate
+Bitter Intense Chocolate 90% | 523 12.8 32.8 39.5 | MO | 150@180 | amul 90 dark chocolate
+Cacao Chocolate 99% | 522 14.7 28.4 40.8 | M | 125@180 | amul 99 dark chocolate, amul 99 cacao, amul 99 chocolate
+India Origin Dark Chocolate | 554 6.2 55.8 34 | MO | 125@200 | amul single origin dark chocolate, amul india dark chocolate
+Hazelnut Dark Chocolate | 589 8 52.9 38.4 | MO | 150@220 | amul hazelnut chocolate
+Almondo Chocolate | 590 12.8 42.4 41 | M | 200@210 | amul almondo, amul almond chocolate
+Chocominis | 526 5.3 61.1 29.3 | MO | 5@-=1 piece 250@140=250 g jar | amul choco minis
 Sugar Free Dark Chocolate | 558 6 56.7 33.8 | O | 150@180 35@- | amul sugar free chocolate
 
 [Kwality Wall's | ICEREAMES]
@@ -307,3 +316,73 @@ Ragi Chips | 512 8.5 55.8 27 | O | 80@50 |
 Masala Masti Wafers | 539 7.4 56.9 29.5 | L | 140@40 | balaji masala masti, balaji wafers, balaji chips, balaji
 [Yellow Diamond | SNACKS]
 Plain Salted Chips | 543.8 8 54.5 32.6 | L | 75@50 | yellow diamond chips, yellow diamond
+
+# Protein powders, 2 Jan 2027: figures and prices from thewholetruthfoods.com, for the maker's own scoop (35 g, 30 g for the 15 g range, 38 g for the plant ones).
+# A 1 kg box isn't listed, since nobody eats one at a time.
+[The Whole Truth | PROTEIN POWDER]
+Cold Coffee Whey Protein | 134.1 24.9 6.3 1.1 /35 | MO | 35@-=1 scoop 35@178=1 sachet | whole truth cold coffee, whole truth cold coffee whey, whole truth cold coffee protein, whole truth cold coffee protein powder
+Light Cocoa Whey Protein | 139.4 25 6.4 1.6 /35 | MO | 35@-=1 scoop 35@189=1 sachet | whole truth light cocoa, whole truth light cocoa protein, whole truth chocolate whey protein, whole truth chocolate protein powder
+Pista Badaam Whey Protein | 146.6 25.8 5 2.6 /35 | M | 35@-=1 scoop | whole truth pista badam whey protein, whole truth pista badam protein powder
+Mango Milkshake Whey Protein | 138.3 24.7 6.8 1.4 /35 | MO | 35@-=1 scoop | whole truth mango, whole truth mango protein, whole truth mango protein powder
+Strawberry Shake Whey Protein | 135.8 24.6 7 1.1 /35 | MO | 35@-=1 scoop | whole truth strawberry, whole truth strawberry protein, whole truth strawberry protein powder
+Unflavoured Whey Protein Isolate | 130.9 30.4 0.8 0.7 /35 | MO | 35@-=1 scoop | whole truth isolate, whole truth whey isolate, whole truth unflavoured isolate
+Unflavoured Whey Protein Concentrate | 135.1 26.6 3.3 1.8 /35 | MO | 35@-=1 scoop | whole truth concentrate, whole truth whey concentrate, whole truth raw whey
+Cold Coffee 15 g Protein | 118.5 15.1 10.4 1.9 /30 | MO | 30@-=1 scoop 30@97=1 sachet | whole truth lighter cold coffee protein, whole truth cold coffee lighter, whole truth lighter cold coffee, whole truth cold coffee protein lighter, whole truth cold coffee lighter protein
+Ragi Cocoa 15 g Protein | 120.1 15.1 10.7 1.9 /30 | M | 30@-=1 scoop 30@97=1 sachet | whole truth ragi cocoa, whole truth ragi cocoa protein, whole truth ragi cocoa protein powder, whole truth lighter ragi cocoa, whole truth lighter ragi cocoa protein, whole truth ragi cocoa lighter, whole truth ragi cocoa protein lighter
+Double Cocoa Plant Protein | 150 25.4 5.3 3 /38 | MO | 38@-=1 scoop 38@118=1 sachet | whole truth plant protein, whole truth chocolate plant protein, whole truth double cocoa
+Pista Badaam Plant Protein | 168.4 24 4.7 5.9 /38 | MO | 38@-=1 scoop | whole truth pista badam plant protein
+Unflavoured Plant Protein | 153.8 31.5 2 2.2 /38 | M | 38@-=1 scoop | whole truth unflavoured plant protein
+
+# Amul, 2 Jan 2027. Figures: label photos on shop.amul.com (M) and Open Food Facts (O). Prices: shop.amul.com for the protein range, sweets and chocolates, BigBasket (October 2026) for the rest.
+# Grams stand for ml in drinks, as on the label. The protein drinks' sweeteners count as carbs but have few calories, and the laddoos' printed energy is lower than their macros: both are kept as printed.
+[Amul | JUICE]
+High Protein Plain Lassi | 107 15 12 1.7 /200 | MO | 200@30=200 ml | amul protein lassi, amul high protein lassi, amul plain protein lassi, high protein lassi
+High Protein Rose Lassi | 107 15 12 1.7 /200 | MO | 200@30=200 ml | amul protein rose lassi, amul rose protein lassi, amul high protein rose lassi
+High Protein Buttermilk | 108 15 8 1 /200 | MO | 200@30=200 ml | amul protein buttermilk, amul protein chaas, amul high protein chaas, high protein buttermilk
+High Protein Blueberry Shake | 138 20 19 1.5 /200 | MO | 200@60=200 ml | amul protein shake, amul blueberry shake, amul blueberry protein shake, amul high protein shake
+High Protein Milk | 225 35 20 0.5 /250 | MO | 250@110=250 ml | amul protein milk
+Kool Protein Milkshake Chocolate | 133 10 25 2.7 /180 | M | 180@40=180 ml | amul protein milkshake, amul kool protein, amul kool protein milkshake, amul chocolate protein milkshake
+Kool Protein Milkshake Coffee | 133 10 24.8 2.7 /180 | M | 180@40=180 ml | amul coffee protein milkshake, amul kool protein coffee
+Kool Protein Milkshake Kesar | 133 10 25 2.7 /180 | MO | 180@40=180 ml | amul kesar protein milkshake, amul kool protein kesar
+Kool Protein Milkshake Vanilla | 133 10 25 2.7 /180 | S | 180@40=180 ml | amul vanilla protein milkshake, amul kool protein vanilla
+Kool Kesar | 91.1 3.1 12.5 3.2 | LO | 200@30=200 ml | amul kesar milk, amul kool
+Kool Elaichi | 91 3.1 12.5 3.2 | LO | 180@30=180 ml | amul elaichi milk, amul cardamom milk
+Kool Badam | 91 3.1 12.5 3.1 | O | 180@30=180 ml 200@40=200 ml can | amul badam milk, amul kool badam can
+Kool Rose | 91 3.1 12.5 3.2 | LO | 180@25=180 ml | amul rose milk
+Kool Cafe | 110 3.5 12.5 5 | O | 200@30=200 ml bottle 200@35=200 ml can | amul cold coffee, amul kool coffee, amul coffee, amul cafe
+Kool Koko | 90 3 13 2.9 | O | 200@35=200 ml can | amul koko, amul chocolate milk, amul kool chocolate
+Kool Thandai | 167 5.8 23 5.8 /180 | M | 180@25=180 ml | amul thandai
+Velvett Chocolate Drink | 201 6.2 22.9 9.4 /180 | M | 180@50=180 ml | amul velvett drink, amul velvett milk, amul velvet drink
+Camel Milk | 90 4.4 7.6 4 /200 | MO | 200@25=200 ml |
+Lactose Free Milk | 148 7.5 12 7.8 /250 | MO | 250@27=250 ml | amul lactose free
+Masti Buttermilk | 28.5 1.5 1.8 1.5 | LO | 200@15=200 ml 400@15=400 ml pouch 1000@70=1 L | amul buttermilk, amul chaas, amul masti chaas, amul spiced buttermilk, amul masala chaas, masti buttermilk
+Rose Lassi | 87 2 14 2 | MO | 200@17=200 ml 1000@90=1 L | amul lassi, amul rose lassi, amul sweet lassi
+Pineapple Lassi | 88.5 2.1 14.5 2.1 | O | 200@22=200 ml | amul pineapple lassi
+Mango Lassi | 88 2.1 14.5 2.1 | MO | 200@-=200 ml 1000@180=1 L | amul mango lassi
+
+[Amul | DAIRY]
+High Protein Paneer | 170 25 4 6 | MO | 400@165 | amul protein paneer
+High Protein Cubes | 150 25 4 3.8 /38 | M | 38@-=1 serving 190@80 | amul protein cubes, amul high protein cheese cubes
+Masti Dahi | 65 4 4.6 3.1 | O | 400@50 380@37=380 g pouch 1000@85=1 kg pouch | amul dahi, amul curd, amul masti curd, masti dahi
+Blueberry Yoghurt | 133 5.5 18.4 3.9 | O | 100@30 | amul blueberry yoghurt, amul blueberry yogurt, amul fruit yoghurt, amul yoghurt, amul yogurt
+Mango Yoghurt | 150 6 22 3.6 | O | 100@32 | amul mango yoghurt, amul mango yogurt
+Elaichi Shrikhand | 237 5.3 42 5 | O | 100@30 | amul shrikhand, amul elaichi shrikhand
+Kesar Shrikhand | 237 5.3 42 5 | S | 100@30 | amul kesar shrikhand
+
+[Amul | SWEETS]
+Kesar Peda | 405 11 49 18 | M | ~25@-=1 piece 200@125=200 g box | amul peda
+Malai Peda | 405 11 49 18 | M | ~25@-=1 piece 200@120=200 g box |
+Besan Laddoo | 402 9 58 21 | M | ~34@-=1 piece 200@120=200 g box | amul besan ladoo, amul besan laddu, amul laddoo
+Motichoor Laddoo | 388 5.5 54 21 | M | ~34@-=1 piece 200@110=200 g box | amul motichoor ladoo, amul motichoor laddu, amul motichoor
+Gulab Jamun | 311 6 55.4 9.2 | M | 29@-=1 piece ~1000@270=1 kg tin | amul gulab jamun, amul gulabjamun
+
+[Amul | PROTEIN POWDER]
+Whey Protein | 400 78 10.8 5 | MO | 32@80=1 sachet | amul whey, amul whey protein unflavoured, amul protein powder
+Chocolate Whey Protein | 383 74 10.6 5 | MO | 34@83=1 sachet | amul chocolate whey, amul chocolate protein powder
+
+[Amul | SPREAD]
+High Protein Peanut Spread | 579 40 14.8 40 | M | 250@250=250 g jar | amul peanut spread, amul peanut butter, amul protein peanut butter
+
+[Amul | BISCUIT]
+Butter Cookies | 487 5.1 60 25.2 | M | 300@130 32@11 | amul cookies
+Chocolate Cookies | 479 5.4 59.3 24.8 | MO | 300@160 |

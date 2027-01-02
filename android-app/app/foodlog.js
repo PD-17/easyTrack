@@ -60,3 +60,37 @@ function foodMonths() {
       ${shows("fibre") && known < items.length ? `<p class="note">Fibre and sugar are listed for ${known} of ${count(items.length, "food")}, so the real numbers are higher.</p>` : ""}
       ${bars(meals.map(([meal, n]) => [meal, `${fmt(Math.round(n))} kcal`, n / most]))}` : ""}`);
 }
+
+// ---- One meal of a day ----
+
+// What's usually had at this meal: [the newest entry of each], the most often first. Only what was had more than once
+function usualAt(meal, had) {
+  const seen = new Map(), names = new Set(had.map(i => i.name));
+  for (const e of store.entries) {
+    if (e.at < Date.now() - 60 * 86400000 || !e.items.length || e.items.some(i => i.meal !== meal || names.has(i.name)) || store.notAgain.includes(againKey(e))) continue;
+    const one = seen.get(againKey(e)) || {entry: e, times: 0};
+    one.times++;
+    seen.set(againKey(e), one);
+  }
+  return [...seen.values()].filter(s => s.times > 1).sort((a, b) => b.times - a.times).slice(0, 5).map(s => s.entry);
+}
+
+function mealPage() {
+  const meal = state.bowl, asks = meal === "Late night" ? "What did you have late at night?" : `What did you have for ${meal.toLowerCase()}?`;
+  if (state.listening || state.busy) return voice();
+  const today = dayStart(), day = state.day ?? today, now = day === today, list = between(day, dayStart(day, 1)).reverse().flatMap(e => e.items.filter(i => i.meal === meal).map(i => [e, i])), had = list.map(r => r[1]);
+  const kcal = sum(had, i => i.kcal), all = sum(foodsIn(between(day, dayStart(day, 1))), i => i.kcal), kcalOf = items => sum(items.filter(i => i.meal === meal), i => i.kcal);
+  const others = foodDays(dayStart(today, -30), dayStart(today, 1)).filter(d => d[0] !== day).map(d => kcalOf(d[1])).filter(Boolean), usual = others.length > 2 ? `Usually ${fmt(sum(others, n => n) / others.length)}` : "";
+  const paid = store.tracks === "both" ? sum([...new Set(list.map(r => r[0]))].filter(e => e.items.every(i => i.meal === meal) && e.kind !== "calories"), e => e.price) : 0;
+  const mess = now && messAt(meal) && !list.some(r => r[0].spot === "Mess"), before = now && !had.length && mealsOn(dayStart(today, -1), meal).length, often = usualAt(meal, had);
+  return `${topBar(meal, dayName(day))}
+    ${had.length ? `${strip([cell("Calories", had.every(i => i.kcal === null) ? "?" : fmt(kcal), usual || (all && kcal < all ? `${Math.round(100 * kcal / all)}% of the day` : "kcal")), ...(paid ? [cell("Paid", rupees(paid), "")] : [])])}
+      <dl class="trio">${[["Protein", "protein_g"], ["Carbs", "carbs_g"], ["Fat", "fat_g"]].map(([name, f]) => `<div><dt>${name}</dt><dd><b>${fmt(sum(had, i => i[f]))} g</b></dd></div>`).join("")}</dl>
+      <div>${list.map(([e, i]) => line(i.name, `${amountAndWeight(i)} · ${clock(e.at)}`, i.kcal === null ? "no calories" : fmt(i.kcal), e.id)).join("")}</div>
+      ${now ? "" : `<button class="link more" data-do="copy-meal" data-id="${day}" data-value="${meal}">Log it today</button>`}` :
+      `<p class="note">${now ? `Nothing logged for ${meal.toLowerCase()} yet.` : `Nothing was logged for ${meal.toLowerCase()} on this day.`}${usual ? ` ${usual} kcal.` : ""}</p>`}
+    ${mess || before || often.length ? panel("Quick add", "", `<div class="pills">${mess ? `<button class="ate" data-do="mess-meal" data-value="${meal}"><span>Mess ${meal.toLowerCase()}</span></button>` : ""}${before ? `<button class="ate" data-do="copy-meal" data-id="${dayStart(today, -1)}" data-value="${meal}"><span>Same as yesterday</span></button>` : ""}
+      ${often.map(e => `<button class="ate" data-do="again" data-id="${esc(e.id)}"><span>${esc(titleOf(e))}</span><small>${worthOf(e)}</small></button>`).join("")}</div>`) : ""}
+    ${now && (others.length || had.length) ? panel("Last 7 days", "kcal", week(entries => kcalOf(foodsIn(entries)), n => fmt(n))) : ""}
+    ${composer(asks)}`;
+}
