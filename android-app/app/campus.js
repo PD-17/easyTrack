@@ -2,15 +2,15 @@
 // Each is a rough recipe for one portion: [usual unit, cooked grams, grams in a piece or null, {ingredient: grams}, other names].
 // Fried foods list the oil they soak up. The rest of the weight is water. Add a missing food here.
 {
-  // kcal, protein, carbs and fat in 100 g, from USDA and IFCT 2017. Instant noodles are as on Maggi's label.
-  const IN = {atta: [320, 10.6, 64.2, 1.5], maida: [364, 10.3, 76.3, 1], besan: [387, 22.4, 57.8, 6.7], cornflour: [381, 0.3, 91.3, 0.1], oil: [884, 0, 0, 100],
-    butter: [717, 0.9, 0.1, 81.1], ghee: [876, 0.3, 0, 99.5], cheese: [314, 20, 1.5, 25], paneer: [258, 18.9, 12.4, 14.8], milk: [73, 3.3, 4.9, 4.5], curd: [61, 3.5, 4.7, 3.3],
-    egg: [143, 12.6, 0.7, 9.5], chicken: [165, 31, 0, 3.6], bread: [266, 8.9, 49, 3.3], "instant noodles": [384, 8.2, 59.6, 12.5], rice: [130, 2.7, 28, 0.3],
-    potato: [77, 2, 17.5, 0.1], onion: [40, 1.1, 9.3, 0.1], tomato: [18, 0.9, 3.9, 0.2], cabbage: [25, 1.3, 5.8, 0.1], carrot: [41, 0.9, 9.6, 0.2], peas: [81, 5.4, 14.5, 0.4],
-    capsicum: [20, 0.9, 4.6, 0.2], mushroom: [22, 3.1, 3.3, 0.3], karela: [17, 1, 3.7, 0.2], tinda: [20, 1.4, 3.4, 0.2], spinach: [23, 2.9, 3.6, 0.4], "raw mango": [60, 0.8, 15, 0.4], "ker sangri": [300, 15, 55, 2],
-    "soya chunks": [345, 52, 33, 0.5], sugar: [387, 0, 100, 0], honey: [304, 0.3, 82.4, 0], jam: [278, 0.4, 69, 0.1], ketchup: [101, 1, 27.4, 0.1], mayonnaise: [680, 1, 0.6, 75],
-    chocolate: [535, 7.7, 59.4, 29.7], "chocolate syrup": [279, 2.1, 65, 1.1], "ice cream": [207, 3.5, 23.6, 11], sesame: [573, 17.7, 23.5, 49.7], lemon: [22, 0.4, 6.9, 0.2], coffee: [1, 0.1, 0, 0],
-    "roasted chana": [369, 22.5, 58.1, 5.2], oats: [379, 13.2, 67.7, 6.5], whey: [352, 78, 6.3, 1.6], "greek yogurt": [97, 9, 4, 5], peanuts: [587, 24.4, 21.3, 49.7]};
+  // kcal, protein, carbs, fat, fibre and sugar in 100 g, from USDA and IFCT 2017. Instant noodles are as on Maggi's label.
+  const IN = {atta: [320, 10.6, 64.2, 1.5, 11.4, 1.8], maida: [364, 10.3, 76.3, 1, 2.7, 0.3], besan: [387, 22.4, 57.8, 6.7, 10.8, 10.9], cornflour: [381, 0.3, 91.3, 0.1, 0.9, 0], oil: [884, 0, 0, 100, 0, 0],
+    butter: [717, 0.9, 0.1, 81.1, 0, 0.1], ghee: [876, 0.3, 0, 99.5, 0, 0], cheese: [314, 20, 1.5, 25, 0, 2.3], paneer: [258, 18.9, 12.4, 14.8, 0, 11.6], milk: [73, 3.3, 4.9, 4.5, 0, 4.9], curd: [61, 3.5, 4.7, 3.3, 0, 4.7],
+    egg: [143, 12.6, 0.7, 9.5, 0, 0.4], chicken: [165, 31, 0, 3.6, 0, 0], bread: [266, 8.9, 49, 3.3, 2.7, 5.7], "instant noodles": [384, 8.2, 59.6, 12.5, 2.9, 2], rice: [130, 2.7, 28, 0.3, 0.4, 0.1],
+    potato: [77, 2, 17.5, 0.1, 1.8, 0.9], onion: [40, 1.1, 9.3, 0.1, 1.7, 4.2], tomato: [18, 0.9, 3.9, 0.2, 1.2, 2.6], cabbage: [25, 1.3, 5.8, 0.1, 2.5, 3.2], carrot: [41, 0.9, 9.6, 0.2, 2.8, 4.7], peas: [81, 5.4, 14.5, 0.4, 5.7, 5.7],
+    capsicum: [20, 0.9, 4.6, 0.2, 1.7, 2.4], mushroom: [22, 3.1, 3.3, 0.3, 1, 2], karela: [17, 1, 3.7, 0.2, 3.7, 0.1], tinda: [20, 1.4, 3.4, 0.2, 2, 0.4], spinach: [23, 2.9, 3.6, 0.4, 2.2, 0.4], "raw mango": [60, 0.8, 15, 0.4, 3, 2.4], "ker sangri": [300, 15, 55, 2],
+    "soya chunks": [345, 52, 33, 0.5, 17.5, 16.4], sugar: [387, 0, 100, 0, 0, 99.8], honey: [304, 0.3, 82.4, 0, 0.2, 82.1], jam: [278, 0.4, 69, 0.1, 1.1, 48.5], ketchup: [101, 1, 27.4, 0.1, 0.3, 21.3], mayonnaise: [680, 1, 0.6, 75, 0, 0.6],
+    chocolate: [535, 7.7, 59.4, 29.7, 3.4, 51.5], "chocolate syrup": [279, 2.1, 65, 1.1, 2.6, 49.7], "ice cream": [207, 3.5, 23.6, 11, 0.7, 21.2], sesame: [573, 17.7, 23.5, 49.7, 11.8, 0.3], lemon: [22, 0.4, 6.9, 0.2, 0.3, 2.5], coffee: [1, 0.1, 0, 0, 0, 0],
+    "roasted chana": [369, 22.5, 58.1, 5.2, 12.2, 10.7], oats: [379, 13.2, 67.7, 6.5, 10.1, 1], whey: [352, 78, 6.3, 1.6, 3.1, 0], "greek yogurt": [97, 9, 4, 5, 0, 4], peanuts: [587, 24.4, 21.3, 49.7, 8.4, 4.9]};
   const ADD = {
     // Canteen
     "Maggi (cooked)": ["plate", 250, null, {"instant noodles": 70}, "maggi, maggie, maggi noodles, masala maggi, plain maggi, maggi masala, instant noodles, 2 minute noodles, two minute noodles", 250],
@@ -62,6 +62,17 @@
     "Ker sangri": ["katori", 100, null, {"ker sangri": 30, oil: 12}, "ker sangri ki sabzi, kair sangri"],
     "Mixed pickle": ["spoon", 15, null, {"raw mango": 9, oil: 3}, "pickle, achaar, achar, aachar, mango pickle, aam ka achar, mix achar, lemon pickle"],
     "Ghewar": ["piece", 90, 90, {maida: 25, ghee: 18, sugar: 30, milk: 15}, "malai ghewar, rabdi ghewar"],
+    // Coffee with its size on the menu, mostly milk
+    "Espresso": ["cup", 36, null, {coffee: 36}, "espresso shot, single espresso, coffee espresso shot"],
+    "Americano": ["cup", 150, null, {coffee: 150}, "americano, cafe americano"],
+    "Cappuccino (no sugar)": ["cup", 180, null, {milk: 120, coffee: 60}, "cappuccino, cappucino, capuccino"],
+    "Cafe latte (no sugar)": ["cup", 240, null, {milk: 195, coffee: 45}, "latte, cafe latte, caffe latte"],
+    // The mess live counter. The person weighed it up: 100 g of paneer in a full bhurji, 50 g in a half one and in the curry. The rest is estimated.
+    "Paneer bhurji (mess)": ["plate", 190, null, {paneer: 100, onion: 40, tomato: 40, capsicum: 10, oil: 12}],
+    "Half paneer bhurji (mess)": ["plate", 95, null, {paneer: 50, onion: 20, tomato: 20, capsicum: 5, oil: 6}],
+    "Paneer curry (mess)": ["katori", 180, null, {paneer: 50, onion: 40, tomato: 50, oil: 12}],
+    "Roasted paneer (mess)": ["plate", 110, null, {paneer: 100, onion: 15, oil: 5}, "roasted paneer, roast paneer, grilled paneer"],
+    "Veg rice (mess)": ["plate", 220, null, {rice: 180, cabbage: 15, carrot: 15, peas: 10, oil: 8}, "veg rice, vegetable rice"],
     // Snacks and the gym
     "Roasted chana": ["serving", 30, null, {"roasted chana": 30}, "bhuna chana, bhune chane, roasted gram, roasted chickpeas"],
     "Protein bar": ["piece", 60, 60, {whey: 24, oats: 15, peanuts: 8, honey: 12}, "protein bars", 60],
@@ -81,13 +92,13 @@
   FOOD_DATA.portions.unshift(["fries", "piece", 5], ["fries", "plate", 150], ["fries", "cup", 60], ["nuggets", "piece", 16], ["pakora", "piece", 20], ["pakoda", "piece", 20], ["patties", "piece", 90], ["pastry", "piece", 75], ["cake", "piece", 60],
     ["pancake", "piece", 60], ["pizza", "slice", 105], ["bread", "slice", 28], ["cake", "slice", 60], ["cream", "scoop", 66], ["whey", "scoop", 30], ["sugar", "spoon", 5], ["honey", "spoon", 20], ["jam", "spoon", 20], ["butter", "spoon", 14], ["ghee", "spoon", 13],
     ["oil", "spoon", 13], ["ketchup", "spoon", 17], ["mayonnaise", "spoon", 14], ["chutney", "spoon", 15], ["pickle", "spoon", 15], ["pickle", "piece", 10], ["chana", "cup", 60], ["chia", "spoon", 12], ["peanuts", "spoon", 15], ["soup", "bowl", 250],
-    ["energy", "pack", 250], ["bull", "pack", 250], ["", "slice", 50], ["", "scoop", 60], ["", "spoon", 15]);
+    ["energy", "pack", 250], ["bull", "pack", 250], ["", "pizza", 250], ["", "slice", 50], ["", "scoop", 60], ["", "spoon", 15]);
 
   const {columns, rows, aliases, sources} = FOOD_DATA, at = Object.fromEntries(columns.map((c, i) => [c, i])), source = sources.indexOf("Our recipe, USDA and IFCT ingredients");
   for (const [name, [unit, grams, piece, parts, others, pack]] of Object.entries(ADD)) {
     const row = Array(columns.length).fill(null);
     Object.entries({name, category: "DISH", serving_unit: unit, serving_g: grams, piece_g: piece, pack_g: pack || null, source, confidence: "low"}).forEach(([c, v]) => { row[at[c]] = v; });
-    ["kcal", "protein_g", "carbs_g", "fat_g"].forEach((c, n) => { row[at[c]] = Math.round(1000 * Object.entries(parts).reduce((sum, [i, g]) => sum + IN[i][n] * g / 100, 0) / grams) / 10; });
+    ["kcal", "protein_g", "carbs_g", "fat_g", "fibre_g", "sugar_g"].forEach((c, n) => { if (Object.keys(parts).every(i => n in IN[i])) row[at[c]] = Math.round(1000 * Object.entries(parts).reduce((sum, [i, g]) => sum + IN[i][n] * g / 100, 0) / grams) / 10; });
     const old = rows.findIndex(r => r[at.name] === name && r[at.category] === "DISH"), place = old < 0 ? rows.push(row) - 1 : (rows[old] = row, old);
     for (const alias of [name.toLowerCase(), ...(others || "").split(", ").filter(Boolean)]) aliases[alias] = place;
   }

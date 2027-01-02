@@ -37,4 +37,16 @@ public class PhoneTest {
     k.pause().stop(); org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(61)); k.restart().resume(); assertEquals(View.INVISIBLE,w.getVisibility()); assertNotNull(s.getNextStartedActivityForResult());
     k.pause().stop(); k.restart(); result(0); k.resume(); assertEquals("refused",View.INVISIBLE,w.getVisibility()); assertNull(s.getNextStartedActivityForResult()); k.pause().stop(); k.restart().resume(); assertNotNull("asks when opened again",s.getNextStartedActivityForResult()); result(-1); assertEquals(0,w.getVisibility());
     a=Robolectric.buildActivity(MainActivity.class).setup().get(); assertEquals("locked from the start",View.INVISIBLE,((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0).getVisibility()); assertNotNull(Shadows.shadowOf(a).getNextStartedActivityForResult()); }
+  // Signing in with one of the phone's Google accounts, and the keys after that
+  String said(){ Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); return Shadows.shadowOf(w).getLastEvaluatedJavascript(); }
+  void call(String name,Object... with) throws Exception { Object ph=Shadows.shadowOf(w).getJavascriptInterface("Phone"); for (java.lang.reflect.Method m : ph.getClass().getDeclaredMethods()) if (m.getName().equals(name)) { m.setAccessible(true); m.invoke(ph,with); } Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); }
+  @Test public void google() throws Exception { android.accounts.AccountManager am=android.accounts.AccountManager.get(a); org.robolectric.shadows.ShadowAccountManager sm=Shadows.shadowOf(am); org.robolectric.shadows.ShadowActivity s=Shadows.shadowOf(a); String folder="oauth2:https://www.googleapis.com/auth/drive.appdata";
+    java.lang.reflect.Method back=MainActivity.class.getDeclaredMethod("onActivityResult",int.class,int.class,Intent.class); back.setAccessible(true);
+    call("googleKey",""); assertEquals("fromPhone(\"google\",\"{\\\"problem\\\":\\\"signed-out\\\"}\")",said());
+    call("googleSignIn"); org.robolectric.shadows.ShadowActivity.IntentForResult r=s.getNextStartedActivityForResult(); assertEquals(9,r.requestCode); back.invoke(a,9,0,null); assertTrue(said().contains("stopped"));
+    android.accounts.Account me=new android.accounts.Account("me@example.com","com.google"); sm.addAccount(me); sm.addAuthenticator("com.google"); am.setAuthToken(me,folder,"KEY1");
+    back.invoke(a,9,-1,new Intent().putExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME,"me@example.com")); for(int i=0;i<20&&!said().contains("KEY1");i++) Thread.sleep(50); assertTrue(said(),said().contains("KEY1")); assertEquals("me@example.com",Log.of(a).key("google"));
+    call("googleKey",""); for(int i=0;i<20&&!said().contains("KEY1");i++) Thread.sleep(50); assertTrue(said().contains("KEY1"));
+    call("googleKey","KEY1"); Thread.sleep(200); assertFalse("the old key isn't given again: "+said(),said().contains("KEY1"));
+    call("googleSignOut"); call("googleKey",""); assertTrue(said().contains("signed-out")); }
 }

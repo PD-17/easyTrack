@@ -1,0 +1,9 @@
+{
+ "code": 27,
+ "name": "3.6",
+ "size": 1522767,
+ "sha256": "14dd0cb51a383cda616947c486fd05f18bd2d35be3bf17a49d5609e8d628f040",
+ "news": [
+  "easyTrack updates itself: it tells you when there is a newer version, and installs it in one tap."
+ ]
+}

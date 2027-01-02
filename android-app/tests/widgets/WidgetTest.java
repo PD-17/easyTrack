@@ -40,8 +40,15 @@ public class WidgetTest {
   @Test public void provider() throws Exception {
     AppWidgetManager g = AppWidgetManager.getInstance(c); int id = Shadows.shadowOf(g).createWidget(Widget.Money.class, R.layout.widget);
     assertEquals("Open easyTrack once", t(Shadows.shadowOf(g).getViewFor(id), R.id.note));
-    Widget.keep(c, data(6000,2000,145,619).replace("2027-01-01", new SimpleDateFormat("yyyy-MM-dd").format(new Date())));
+    Widget.keep(c, data(6000,2000,145,619).replace("2027-01-01", new SimpleDateFormat("yyyy-MM-dd").format(new Date(System.currentTimeMillis() - 4 * 3600000L))));
     assertEquals("₹145", t(Shadows.shadowOf(g).getViewFor(id), R.id.number));
+  }
+  @Test public void font() throws Exception {
+    MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get(); android.webkit.WebView w = (android.webkit.WebView) ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
+    for (String f : new String[] {"anek.woff2","anek-more.woff2"}) {
+      android.webkit.WebResourceResponse r = Shadows.shadowOf(w).getWebViewClient().shouldInterceptRequest(w, (android.webkit.WebResourceRequest) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class[] {android.webkit.WebResourceRequest.class}, (p, m, x) -> m.getName().equals("getUrl") ? android.net.Uri.parse("https://appassets.androidplatform.net/" + f) : m.getReturnType() == boolean.class ? (Object) false : null));
+      assertEquals("font/woff2", r.getMimeType()); byte[] four = new byte[4]; r.getData().read(four); assertEquals("wOF2", new String(four));
+    }
   }
   @Test public void activity() throws Exception {
     Intent speak = new Intent(c, MainActivity.class).putExtra("open","speak");

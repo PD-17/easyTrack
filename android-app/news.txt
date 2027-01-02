@@ -1,0 +1,2 @@
+3.6
+easyTrack updates itself: it tells you when there is a newer version, and installs it in one tap.

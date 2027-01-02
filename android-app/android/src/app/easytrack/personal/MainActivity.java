@@ -1,6 +1,12 @@
 package app.easytrack.personal;
 
 import android.Manifest;
+import android.accounts.Account;
+import android.accounts.AccountManager;
+import android.accounts.AccountManagerCallback;
+import android.accounts.AccountManagerFuture;
+import android.accounts.AuthenticatorException;
+import android.accounts.OperationCanceledException;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
@@ -27,6 +33,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -41,11 +48,15 @@ import java.util.Arrays;
 public class MainActivity extends Activity {
     /** Google keeps this address for apps that show their own files. Nothing is fetched from the internet for it. */
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int ASK_MIC = 1, SAVE = 2, OPEN = 3, ASK_CAMERA = 4, BACKUP = 5, LOCK = 6, STATEMENT = 7, PICTURE = 8;
+    private static final int ASK_MIC = 1, SAVE = 2, OPEN = 3, ASK_CAMERA = 4, BACKUP = 5, LOCK = 6, STATEMENT = 7, PICTURE = 8, ACCOUNT = 9, HEALTH = 10;
+    /** Only easyTrack's own hidden folder in the person's Google Drive. */
+    private static final String GOOGLE = "com.google", FOLDER = "oauth2:https://www.googleapis.com/auth/drive.appdata";
     private static final long GRACE = 60000;  // how long the app can be left before it locks
 
     private WebView page;
     private Backups backups;
+    private Updates updates;
+    private Health health;  // null before Android 14, which has no Health Connect
     private boolean ready, resumed;
     private SpeechRecognizer recognizer;
     private PermissionRequest wantsCamera;
@@ -60,8 +71,12 @@ public class MainActivity extends Activity {
         backups = new Backups(this, new Runnable() {
             public void run() { runOnUiThread(new Runnable() { public void run() { if (!isDestroyed()) tell("backup-done", ""); } }); }
         });
+        if (Health.here()) health = new Health(this);
+        updates = new Updates(this, new Updates.Answer() {
+            public void give(JSONObject answer) { tell("update", answer.toString()); }
+        });
         page = new WebView(this);
-        page.setBackgroundColor(0xff09090b);
+        page.setBackgroundColor(0xff000000);
         page.getSettings().setJavaScriptEnabled(true);
         page.getSettings().setDomStorageEnabled(true);
         page.getSettings().setAllowFileAccess(false);
@@ -95,14 +110,19 @@ public class MainActivity extends Activity {
         hideFromRecents();
         if (lockIsOn()) lock();
         // Coming back from the list of recent apps repeats the first intent, which shouldn't start listening again
-        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) asked = getIntent().getStringExtra(Widget.OPEN);
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) take(getIntent());
         page.loadUrl("https://" + HOST + "/index.html");
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        asked = intent.getStringExtra(Widget.OPEN);
+        take(intent);
+    }
+
+    private void take(Intent intent) {
+        // Health Connect asks an app to show what it uses the data for
+        asked = "android.intent.action.VIEW_PERMISSION_USAGE".equals(intent.getAction()) ? "health" : intent.getStringExtra(Widget.OPEN);
     }
 
     @Override
@@ -121,7 +141,7 @@ public class MainActivity extends Activity {
 
     /** Goes where the tapped widget points: speak, money or food. */
     private void openAsked() {
-        if (asked == null || !ready || !resumed || locked) return;
+        if (!ready || !resumed || locked || asked == null) return;
         tell("open", asked);
         asked = null;
     }
@@ -140,6 +160,7 @@ public class MainActivity extends Activity {
 
     private WebResourceResponse file(String name) {
         try {
+            if (name.endsWith(".woff2")) return new WebResourceResponse("font/woff2", null, getAssets().open(name));
             String type = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : "text/html";
             return new WebResourceResponse(type, "utf-8", getAssets().open(name));
         } catch (IOException | RuntimeException missing) {
@@ -160,6 +181,10 @@ public class MainActivity extends Activity {
     private void tell(String what, String text) {
         page.evaluateJavascript("fromPhone(" + JSONObject.quote(what) + "," + JSONObject.quote(text) + ")", null);
     }
+
+    private final Health.Answer toPage = new Health.Answer() {
+        public void give(JSONObject answer) { if (!isDestroyed()) tell("health", answer.toString()); }
+    };
 
     /** What app.js can ask for. These calls arrive on another thread. */
     private class Phone {
@@ -239,10 +264,66 @@ public class MainActivity extends Activity {
         public boolean logSetAside() { return Log.of(MainActivity.this).setAside(); }
 
         @JavascriptInterface
-        public String geminiKey() { return Log.of(MainActivity.this).key(); }
+        public String geminiKey() { return Log.of(MainActivity.this).key("gemini-key"); }
 
         @JavascriptInterface
-        public boolean keepGeminiKey(String key) { return Log.of(MainActivity.this).keepKey(key); }
+        public boolean keepGeminiKey(String key) { return Log.of(MainActivity.this).keepKey("gemini-key", key); }
+
+        /** Asks which of the phone's Google accounts to use, and for access to easyTrack's folder in its Drive. */
+        @JavascriptInterface
+        public void googleSignIn() {
+            runOnUiThread(new Runnable() { public void run() { chooseAccount(); } });
+        }
+
+        /** A new key to that folder, without showing anything. stale: one that Google has stopped taking. */
+        @JavascriptInterface
+        public void googleKey(final String stale) {
+            runOnUiThread(new Runnable() { public void run() { quietKey(stale); } });
+        }
+
+        @JavascriptInterface
+        public void googleSignOut() { Log.of(MainActivity.this).keepKey("google", ""); }
+
+        /** What Health Connect lets this app do, as a list. Empty text on a phone without it. */
+        @JavascriptInterface
+        public String healthAllowed() { return health == null ? "" : health.allowed().toString(); }
+
+        @JavascriptInterface
+        public void connectHealth() {
+            runOnUiThread(new Runnable() { public void run() { if (health != null) requestPermissions(Health.permissions(), HEALTH); } });
+        }
+
+        @JavascriptInterface
+        public void healthSend(final String changes) {
+            runOnUiThread(new Runnable() { public void run() { if (health != null) health.send(changes, toPage); } });
+        }
+
+        @JavascriptInterface
+        public void healthRead(final String wanted) {
+            runOnUiThread(new Runnable() { public void run() { if (health != null) health.read(wanted, toPage); } });
+        }
+
+        @JavascriptInterface
+        public void openHealth() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try { startActivity(new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")); } catch (ActivityNotFoundException | SecurityException none) { tell("failed", "Couldn't open Health Connect. Look for it in your phone's settings."); }
+                }
+            });
+        }
+
+        /** This version, and the newer ones in easyTrack's GitHub repository. The answers arrive as "update". */
+        @JavascriptInterface
+        public String version() { return updates.version(); }
+
+        @JavascriptInterface
+        public void checkUpdate() { updates.check(); }
+
+        @JavascriptInterface
+        public void getUpdate() { updates.get(); }
+
+        @JavascriptInterface
+        public void installUpdate() { updates.install(); }
 
         @JavascriptInterface
         public void backup(String text) { backups.save(text); }
@@ -362,6 +443,9 @@ public class MainActivity extends Activity {
             else wantsCamera.deny();
             wantsCamera = null;
         }
+        if (request == HEALTH && health != null) {
+            try { toPage.give(new JSONObject().put("allowed", health.allowed()).put("asked", true)); } catch (JSONException never) { throw new IllegalStateException(never); }
+        }
         if (request != ASK_MIC) return;
         if (answers.length > 0 && answers[0] == PackageManager.PERMISSION_GRANTED) listen();
         else tell("mic-blocked", "Microphone blocked. Allow it for easyTrack, or type your entry instead.");
@@ -452,6 +536,73 @@ public class MainActivity extends Activity {
         @Override public void onEvent(int type, Bundle params) { }
     }
 
+    // ---- Google ----
+
+    private void chooseAccount() {
+        try {
+            startActivityForResult(AccountManager.newChooseAccountIntent(null, null, new String[] {GOOGLE}, null, null, null, null), ACCOUNT);
+        } catch (ActivityNotFoundException none) {
+            google(null, "setup");
+        }
+    }
+
+    /** The first time, Google shows its own screen here and asks the person to allow it. */
+    private void askGoogle(final String email) {
+        AccountManager.get(this).getAuthToken(new Account(email, GOOGLE), FOLDER, null, this, new AccountManagerCallback<Bundle>() {
+            @Override
+            public void run(AccountManagerFuture<Bundle> answer) {
+                String key = keyFrom(answer);
+                if (key != null) Log.of(MainActivity.this).keepKey("google", email);
+            }
+        }, null);
+    }
+
+    private void quietKey(String stale) {
+        String email = Log.of(this).key("google");
+        if (email.isEmpty()) {
+            google(null, "signed-out");
+            return;
+        }
+        AccountManager accounts = AccountManager.get(this);
+        if (!stale.isEmpty()) accounts.invalidateAuthToken(GOOGLE, stale);
+        try {
+            accounts.getAuthToken(new Account(email, GOOGLE), FOLDER, null, false, new AccountManagerCallback<Bundle>() {
+                @Override
+                public void run(AccountManagerFuture<Bundle> answer) { keyFrom(answer); }
+            }, null);
+        } catch (RuntimeException gone) {  // the account isn't on this phone any more
+            google(null, "signed-out");
+        }
+    }
+
+    /** Tells the page the key, or why there's none. */
+    private String keyFrom(AccountManagerFuture<Bundle> answer) {
+        String key = null, problem = null;
+        try {
+            key = answer.getResult().getString(AccountManager.KEY_AUTHTOKEN);
+            if (key == null) problem = "signed-out";  // Google wants to ask the person something
+        } catch (OperationCanceledException stopped) {
+            problem = "stopped";
+        } catch (IOException offline) {
+            problem = "busy";
+        } catch (AuthenticatorException refused) {
+            android.util.Log.w("easyTrack", "Google refused", refused);
+            problem = "setup";
+        } catch (RuntimeException gone) {
+            problem = "signed-out";
+        }
+        if (!isDestroyed()) google(key, problem);
+        return key;
+    }
+
+    private void google(String key, String problem) {
+        try {
+            tell("google", new JSONObject().put("token", key).put("problem", problem).toString());
+        } catch (org.json.JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
     // ---- Files ----
 
     private void choose(Intent intent, int request) {
@@ -466,6 +617,11 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         if (request == LOCK) {
             unlocked(result == RESULT_OK);
+            return;
+        }
+        if (request == ACCOUNT) {
+            String email = result == RESULT_OK && data != null ? data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) : null;
+            if (email == null) google(null, "stopped"); else askGoogle(email);
             return;
         }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
@@ -522,6 +678,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopVoice();
+        updates.close();
         page.destroy();
         super.onDestroy();
     }

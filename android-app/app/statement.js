@@ -3,8 +3,8 @@
 const STATEMENTS = {pnb: {name: "PNB", how: "In PNB ONE or net banking, open your account statement, choose the dates and download the PDF."},
   gpay: {name: "Google Pay", how: "In Google Pay, open See transaction history, tap the three dots at the top, then Get statement."}};
 
-const statementPanel = () => panel("Import a statement", "", `<p class="note">Finds payments you forgot to log, and skips the ones you already did.</p>
-  <div class="buttons"><button data-do="import" data-value="pnb">PNB</button><button data-do="import" data-value="gpay">Google Pay</button></div>`);
+const choosePage = () => subPage("Import a statement", "", `<p class="note">Finds payments you forgot to log, and skips the ones you already did.</p>
+  <div class="buttons"><button data-do="import" data-value="pnb">PNB</button><button data-do="import" data-value="gpay">Google Pay</button></div>`) + `<section class="panel"><button class="line" data-do="page" data-value="labels"><span><b>Labels</b><small>Your own names for the people and shops you pay</small></span>${icon("right")}</button></section>`;
 
 // ---- Reading the PDF ----
 
@@ -39,6 +39,13 @@ function readDate(text) {
 }
 const money = text => +(text.replace(/,/g, "").match(/\d+(?:\.\d+)?/)?.[0] || 0);
 
+const UPI_NUMBER = /\bUPI\s*(?:transaction|reference|ref\b\.?)\s*(?:ID|number|no\b\.?)?\s*:?\s*/i;
+// Google Pay prints what was sent and received in all, without transfers between own accounts. Returns whether the payments add up to it.
+function addsUp(all, rows) {
+  const printed = all.match(/statement period[\s\S]{0,200}?₹\s*([\d,]+(?:\.\d+)?)\s*₹\s*([\d,]+(?:\.\d+)?)/i), total = out => sum(rows.filter(r => r.out === out && !r.self), r => r.amount);
+  return !printed || Math.abs(total(true) - money(printed[1])) < 0.011 && Math.abs(total(false) - money(printed[2])) < 0.011;
+}
+
 // Google Pay: a date, "Paid to" or "Received from" and the amount, then the time and the UPI number, then the bank
 function readGooglePay(lines) {
   const rows = [];
@@ -48,14 +55,14 @@ function readGooglePay(lines) {
     if (day && !/^\s*(?:-|to\b|–)/i.test(start[2])) rows.push(row = {day, lines: [start[2]]}); else if (row) row.lines.push(text);
   }
   return rows.map(({day, lines}) => {
-    // Some PDFs lose the ₹ sign, so the number that ends the first line is the amount then
-    const all = lines.join("\n"), signed = all.match(/(?:₹|\brs\.?|\binr)\s*([\d,]+(?:\.\d{1,2})?)/i), paid = signed || lines[0].match(/\s[^\w\s]*([\d,]*\d(?:\.\d{1,2})?)\s*$/), ref = all.match(/UPI\s*transaction\s*ID\s*:?\s*(\w+)/i)?.[1], time = all.match(/\b(\d{1,2}):(\d{2})\s*([ap])\.?m/i);
+    // Its number is called "UPI transaction ID" on some statements and "UPI reference number" on others. Some PDFs lose the ₹ sign, so the number that ends the first line is the amount then
+    const all = lines.join("\n"), signed = all.match(/(?:₹|\brs\.?|\binr)\s*([\d,]+(?:\.\d{1,2})?)/i), paid = signed || lines[0].match(/\s[^\w\s]*([\d,]*\d(?:\.\d{1,2})?)\s*$/), ref = all.match(new RegExp(`${UPI_NUMBER.source}(\\w+)`, "i"))?.[1], time = all.match(/\b(\d{1,2}):(\d{2})\s*([ap])\.?m/i);
     const way = all.match(/\b(paid to|sent to|received from|self transfer to|refund from|cashback from)\s+/i);
     if (!paid || !way) return null;
     // The name can go on to the next lines, until the bank it was paid by or to
     const kept = [];
     for (const [n, l] of all.slice(way.index + way[0].length).split("\n").entries()) {
-      const end = n ? l.search(/\b(?:paid by|paid to|received in|page \d+|note\s*:)/i) : -1, left = (end > 0 ? l.slice(0, end) : end === 0 ? "" : l).replace(!signed && !n ? paid[0].trim() : "", "").replace(/(?:₹|\brs\.?|\binr)\s*[\d,]+(?:\.\d{1,2})?/i, "").replace(/\b\d{1,2}:\d{2}\s*[ap]\.?m\.?/i, "").replace(/UPI\s*transaction\s*ID\s*:?\s*\w*/i, "").trim();
+      const end = n ? l.search(/\b(?:paid by|paid to|received in|page \d+|note\s*:)/i) : -1, left = (end > 0 ? l.slice(0, end) : end === 0 ? "" : l).replace(!signed && !n ? paid[0].trim() : "", "").replace(/(?:₹|\brs\.?|\binr)\s*[\d,]+(?:\.\d{1,2})?/i, "").replace(/\b\d{1,2}:\d{2}\s*[ap]\.?m\.?/i, "").replace(new RegExp(`${UPI_NUMBER.source}\\w*`, "i"), "").trim();
       if (left) kept.push(left);
       if (n && end >= 0) break;
     }
@@ -126,7 +133,9 @@ const calmed = name => name === name.toUpperCase() ? name.toLowerCase().replace(
 
 // ---- Comparing it with the log ----
 
-const FOOD_SHOPS = /\b(swiggy|zomato|blinkit|zepto|domino|pizza|mcdonald|kfc|burger|cafe|canteen|restaurant|bhojnalaya|dhaba|food|foods|juice|bakery|sweets|tea|chai|amul|dairy|kitchen|snacks|mess)/i;
+const SHOPS = {Fun: /\b(pvr|inox|cinepolis|cinemas?|bookmyshow)\b/i, Travel: /\b(railways?|irctc|redbus|uber|rapido|olacabs|makemytrip)\b/i, Bills: /\b(my ?jio|jio|airtel|spotify|netflix)\b/i,
+  Food: /\b(swiggy|zomato|blinkit|zepto|domino|pizza|mc ?donald|kfc|burger|cafe|canteen|restaurant|bhojnalaya|dhaba|juice|bakery|sweets|tea|chai|amul|dairy|kitchen|snacks|mess\b)|food/i,
+  Shopping: /\b(amazon|flipkart|myntra|ajio|meesho|print|printers|store|super ?market|stationers)\b/i};
 
 function compareRows(read) {
   // A bill you split is logged as your share, so it's compared with the whole amount that left the bank
@@ -142,9 +151,9 @@ function compareRows(read) {
   const pairs = rows.flatMap(r => r.same ? [] : logged.filter(l => (!l.x.ref || fromBank(l.x.ref) !== fromBank(r.key)) && l.out === r.out && Math.abs(l.amount - r.amount) < 0.011).map(l => ({r, l, far: r.timed ? Math.abs(l.at - r.at) : Math.abs(new Date(isoDay(l.at)) - new Date(isoDay(r.at)))})).filter(p => p.far <= 129600000));
   for (const {r, l} of pairs.sort((a, b) => a.far - b.far)) if (!r.same && !used.has(l.x)) { r.same = l.x; used.add(l.x); }
   return rows.sort((a, b) => b.at - a.at).map(r => {
-    const before = store.entries.find(e => e.payee && e.payee === r.payee), friend = people().find(p => p[1] && p[0] !== "Friends" && r.name.toLowerCase().split(" ")[0] === p[0].toLowerCase().split(" ")[0]);
-    const kind = Object.keys(SPENDING).find(c => SPENDING[c].test(r.name.toLowerCase())), left = skipped.has(r.key);
-    return {...r, left, on: !r.same && !left && !r.cash && !r.self, spot: before?.spot || "", category: before?.category || kind || (FOOD_SHOPS.test(r.name) ? "Food" : "Other"),
+    const friend = people().find(p => p[1] && p[0] !== "Friends" && r.name.toLowerCase().split(" ")[0] === p[0].toLowerCase().split(" ")[0]);
+    const left = skipped.has(r.key), as = knownAs(r.payee);
+    return {...r, left, on: !r.same && !left && !r.cash && !r.self, ...as,
       as: r.out ? friend && friend[1] < 0 ? "paidback" : "spent" : friend && friend[1] > 0 ? "gotback" : "income", who: friend?.[0] || ""};
   });
 }
@@ -164,10 +173,10 @@ async function unlockStatement(password) {
   try {
     if (String.fromCharCode(...f.bytes.slice(0, 1024)).indexOf("%PDF") < 0) throw new Error("not a pdf");
     const lines = await pdfLines(f.bytes, password), all = lines.map(l => l.text).join("\n");
-    const gpay = (all.match(/^.*\b(paid to|received from)\b/gim) || []).length > 0 && /UPI\s*transaction\s*ID/i.test(all);
+    const gpay = (all.match(/^.*\b(paid to|received from)\b/gim) || []).length > 0 && (UPI_NUMBER.test(all) || /google pay/i.test(all));
     const found = gpay ? {rows: readGooglePay(lines), unsure: 0} : readBank(lines);
     if (state.file !== f) return;
-    Object.assign(f, {locked: false, bytes: null, name: gpay ? "Google Pay" : /punjab national|\bpnb\b|\bpunb/i.test(all) ? "PNB" : "Bank", unsure: found.unsure});
+    Object.assign(f, {locked: false, bytes: null, name: gpay ? "Google Pay" : /punjab national|\bpnb\b|\bpunb/i.test(all) ? "PNB" : "Bank", unsure: found.unsure, off: gpay && !addsUp(all, found.rows)});
     if (found.rows.length) f.rows = compareRows(found.rows);
     else f.problem = all.trim() ? "I couldn't find any payments in that PDF. Check that it's the statement itself." : "That PDF is only a picture, so it can't be read. Download the statement again from the app.";
   } catch (error) {
@@ -181,28 +190,47 @@ async function unlockStatement(password) {
 }
 
 function rowView(r) {
-  const n = state.file.rows.indexOf(r), open = state.file.open === n, about = [until(r.at), r.out ? r.as === "paidback" ? `You paid ${r.who} back` : r.spot || r.category : r.as === "gotback" ? `${r.who} paid you back` : "Income", r.cash && "Cash withdrawal", r.self && "To your own account"].filter(Boolean).join(" · ");
+  const n = state.file.rows.indexOf(r), open = state.file.open === n, about = [until(r.at), r.out ? r.as === "paidback" ? `You paid ${r.who} back` : r.spot && r.spot !== r.name ? r.spot : r.category : r.as === "gotback" ? `${r.who} paid you back` : "Income", r.cash && "Cash withdrawal", r.self && "To your own account"].filter(Boolean).join(" · ");
   return `<div class="row" data-row="${n}"><button class="tick" data-do="row-on" data-id="${n}" role="checkbox" aria-checked="${r.on}" aria-label="Add ${esc(r.name)}, ${rupees(r.amount)}">${icon("check")}</button>
     ${line(r.name, about, `${r.out ? "" : "+"}${rupees(r.amount)}`, n, "row-open")}
     ${open ? `<div class="grid edit"><label class="wide">Name<input name="name" maxlength="80" value="${esc(r.name)}"></label>${!r.out ? "" : select("Category", "category", categories(), r.category) + (store.spots.length ? select("Where", "spot", [["", "Not set"], ...store.spots.map(s => [s.name, s.name])], r.spot) : "")}
       ${r.who ? `<div class="wide">${select("What it was", "as", r.out ? [["spent", "A purchase"], ["paidback", `You paid ${r.who} back`]] : [["income", "Income"], ["gotback", `${r.who} paid you back`]], r.as)}</div>` : ""}</div>` : ""}</div>`;
 }
 
+// Everyone paid in this statement, the most often first. A tap gives them a label, and the tick takes all their payments or none.
+function payeesPanel(out) {
+  const all = new Map(), f = state.file;
+  for (const r of out) { const key = labelFor(r.payee) || oneWord(r.payee); all.set(key, [...(all.get(key) || []), r]); }
+  const sorted = [...all].sort((a, b) => b[1].length - a[1].length || sum(b[1], r => r.amount) - sum(a[1], r => r.amount)), shown = f.everyone ? sorted : sorted.slice(0, 6);
+  return panel("Who you paid", "Tap to label", `<div>${shown.map(([key, rows]) => {
+    const on = rows.filter(r => r.on).length, label = store.labels[key], payee = rows[0].payee, title = label?.name || payee;
+    return `<div class="row"><button class="tick" data-do="payee-on" data-id="${esc(key)}" role="checkbox" aria-checked="${on === rows.length ? "true" : on ? "mixed" : "false"}" aria-label="Add all from ${esc(title)}">${icon("check")}</button>
+      ${line(title, `${count(rows.length, "payment")} · ${label ? label.part ? label.said : payee : knownAs(payee).spot || knownAs(payee).category}`, rupees(sum(rows, r => r.amount)), payee, "payee")}
+      ${state.label && state.label.payee === payee ? payeeForm() : ""}</div>`; }).join("")}</div>
+    ${sorted.length > shown.length ? `<button class="quiet wide" data-do="everyone">Show all ${sorted.length}</button>` : ""}`);
+}
+// The payments themselves, some at a time
+const paymentsPanel = (title, list) => { const shown = state.file.shown || 15; return panel(title, "Tap to change", `<div>${list.slice(0, shown).map(rowView).join("")}</div>
+  ${list.length > shown ? `<button class="quiet wide" data-do="more-rows">Show more of ${list.length}</button>` : ""}`); };
+
 function statementPage() {
-  const f = state.file || {}, about = STATEMENTS[f.from] || STATEMENTS.pnb;
-  if (!f.rows) return `<section><h1>${about.name} statement</h1></section>
-    <section class="panel">${f.reading ? `<div class="doing"><b class="dots" aria-hidden="true"><u></u><u></u><u></u></b><p role="status">Reading the statement<small>It stays on your phone</small></p></div>` : `
+  if (!state.file) return choosePage();
+  const f = state.file, about = STATEMENTS[f.from] || STATEMENTS.pnb;
+  if (!f.rows) return `${topBar(`${about.name} statement`)}
+    <section class="panel">${f.reading ? `<div class="doing"><b class="dots" aria-hidden="true"><u></u><u></u><u></u></b><p role="status">Reading the statement<small>It stays on this device</small></p></div>` : `
       ${f.problem ? `<div class="trouble blocked" role="alert"><b>${icon("unclear")}</b><p>${esc(f.problem)}</p></div>` : ""}
       ${f.locked ? `<form class="grid" data-submit="password"><label class="wide">The statement's password<input name="password" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         <p class="note wide">${f.from === "pnb" ? "For PNB it's often your full account number. The message that came with the statement says. " : ""}It's used once and not saved.</p><button class="main go wide">Open</button></form>` : `
-      <p>${about.how}</p><div class="buttons"><button class="main" data-do="pick-file">Choose the PDF</button></div><p class="note">It's read on your phone and isn't sent anywhere.</p>`}`}</section>`;
+      <p>${about.how}</p><div class="buttons"><button class="main" data-do="pick-file">Choose the PDF</button></div><p class="note">It's read on this device and isn't sent anywhere.</p>`}`}</section>`;
   const fresh = f.rows.filter(r => !r.same && !r.left), out = fresh.filter(r => r.out), back = fresh.filter(r => !r.out), known = f.rows.filter(r => r.same), left = f.rows.filter(r => !r.same && r.left), on = f.rows.filter(r => r.on);
-  return `<section><h1>${f.name} statement</h1><p class="note">${count(f.rows.length, "payment")}, ${until(f.rows.at(-1).at)} to ${until(f.rows[0].at)}. ${known.length ? `${known.length} already in your log.` : ""}</p></section>
+  return `<section>${topBar(`${f.name} statement`)}<p class="note">${count(f.rows.length, "payment")}, ${until(f.rows.at(-1).at)} to ${until(f.rows[0].at)}. ${known.length ? `${known.length} already in your log.` : ""}</p></section>
     ${f.unsure ? `<div class="trouble offline" role="alert"><b>${icon("unclear")}</b><p>${count(f.unsure, "line")} didn't add up with the balance, so compare this with your statement.</p></div>` : ""}
-    ${out.length ? panel("Money out", "Tap to change", `<div>${out.map(rowView).join("")}</div>`) : ""}
-    ${back.length ? panel("Money in", out.length ? "" : "Tap to change", `<div>${back.map(rowView).join("")}</div>`) : ""}
+    ${f.off ? `<div class="trouble offline" role="alert"><b>${icon("unclear")}</b><p>These payments don't add up to the totals printed on the statement, so compare them before you add them.</p></div>` : ""}
+    ${out.length ? payeesPanel(out) : ""}
+    ${out.length ? paymentsPanel("Money out", out) : ""}
+    ${back.length ? paymentsPanel("Money in", back) : ""}
     ${fresh.length ? "" : `<p>Everything in it is already in your log.</p>`}
-    ${left.length ? `<details><summary>${left.length} you left out before</summary><div>${left.map(rowView).join("")}</div></details>` : ""}
+    ${left.length ? `<details><summary>${left.length} you left out before</summary><div>${left.slice(0, 200).map(rowView).join("")}</div></details>` : ""}
     ${known.length ? `<details><summary>${known.length} already in your log</summary><div>${known.map(r => line(r.same.items ? titleOf(r.same) : r.same.text || MOVES[r.same.type].name, `${until(r.at)} · ${r.name}`, rupees(r.amount), r.key, "nothing")).join("")}</div></details>` : ""}
     <div class="actions"><button class="main go" data-do="save-rows">${on.length ? `${icon("check")}Add ${on.length}` : "Done"}</button><button data-do="page" data-value="money">Cancel</button></div>`;
 }
@@ -212,7 +240,7 @@ function saveRows() {
   const {rows} = state.file, on = rows.filter(r => r.on), tags = [], before = limits();
   imported = {entries: [], moves: [], tags, skipped: store.skipped};
   for (const r of rows) {
-    if (r.same) { if (!r.same.ref) { tags.push([r.same, r.same.payee]); r.same.ref = r.key; if (r.same.items) r.same.payee = r.payee; } continue; }
+    if (r.same) { if (!r.same.ref) { tags.push([r.same, r.same.payee, r.same.spot]); r.same.ref = r.key; if (r.same.items) { r.same.payee = r.payee; if (!r.same.spot && r.spot) r.same.spot = r.spot; } } continue; }
     if (!r.on) continue;
     const id = newId();
     if (r.out && r.as === "spent") {
@@ -236,7 +264,7 @@ function saveRows() {
 function undoImport() {
   store.entries = store.entries.filter(e => !imported.entries.includes(e.id));
   store.moves = store.moves.filter(m => !imported.moves.includes(m.id));
-  for (const [x, payee] of imported.tags) { delete x.ref; if (payee) x.payee = payee; else delete x.payee; }
+  for (const [x, payee, spot] of imported.tags) { delete x.ref; if (payee) x.payee = payee; else delete x.payee; if (spot) x.spot = spot; else delete x.spot; }
   store.skipped = imported.skipped;
   save();
   notice("Removed");

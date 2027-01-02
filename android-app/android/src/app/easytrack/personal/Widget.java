@@ -72,6 +72,8 @@ public abstract class Widget extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget);
         views.setOnClickPendingIntent(android.R.id.background, open(context, money ? "money" : "food"));
         views.setOnClickPendingIntent(R.id.speak, open(context, "speak"));
+        int colour = money ? 0xff62c6ee : 0xffffb82e;  // blue for money, yellow for food, as in the app
+        views.setTextColor(R.id.number, colour);
         views.setTextViewText(R.id.label, narrow ? money ? "Spent" : "Eaten" : money ? "Spent today" : "Calories today");
         JSONObject days = null, all = null;
         try {
@@ -104,7 +106,7 @@ public abstract class Widget extends AppWidgetProvider {
         views.setViewVisibility(R.id.over, over && !small ? View.VISIBLE : View.GONE);
         if (goal > 0) views.setProgressBar(R.id.used, 1000, (int) Math.min(1000, 1000 * used / goal), false);
         views.setViewVisibility(R.id.chart, chart ? View.VISIBLE : View.GONE);
-        if (chart) views.setImageViewBitmap(R.id.chart, week(context, days, now, (wide - 46) / 2, Math.max(60, Math.max(low, tall) - 28)));
+        if (chart) views.setImageViewBitmap(R.id.chart, week(context, colour, days, now, (wide - 46) / 2, Math.max(60, Math.max(low, tall) - 28)));
         return views;
     }
 
@@ -129,8 +131,8 @@ public abstract class Widget extends AppWidgetProvider {
         return (money ? "₹" : "") + String.valueOf(Math.round(value)).replaceAll("(\\d)(?=(\\d\\d)+\\d$)", "$1,");  // 1,23,456
     }
 
-    /** Seven bars, today's in white, with the first letter of each day under them. */
-    private static Bitmap week(Context context, JSONObject days, long now, int width, int height) {
+    /** Seven bars, today's in the widget's colour, with the first letter of each day under them. */
+    private static Bitmap week(Context context, int colour, JSONObject days, long now, int width, int height) {
         float dp = context.getResources().getDisplayMetrics().density, gap = 5 * dp, bar = (width * dp - 6 * gap) / 7, base = height * dp - 20 * dp, most = 1;
         Bitmap picture = Bitmap.createBitmap(Math.round(width * dp), Math.round(height * dp), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(picture);
@@ -140,12 +142,12 @@ public abstract class Widget extends AppWidgetProvider {
         for (int n = 0; n < 7; n++) most = Math.max(most, (float) days.optDouble(day(now, n), 0));
         for (int n = 0; n < 7; n++) {
             float left = (6 - n) * (bar + gap), top = base - Math.max(3 * dp, (float) days.optDouble(day(now, n), 0) / most * base);
-            paint.setColor(n == 0 ? 0xfffafafa : 0xff52525b);
+            paint.setColor(n == 0 ? colour : 0xff34323a);
             canvas.save();
             canvas.clipRect(left, top, left + bar, base);
             canvas.drawRoundRect(left, top, left + bar, base + 8 * dp, 4 * dp, 4 * dp, paint);
             canvas.restore();
-            paint.setColor(n == 0 ? 0xfffafafa : 0xffa6a6ad);
+            paint.setColor(n == 0 ? 0xffffffff : 0xffb0adb5);
             paint.setTypeface(n == 0 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             canvas.drawText(new SimpleDateFormat("EEEE", Locale.ENGLISH).format(before(now, n).getTime()).substring(0, 1), left + bar / 2, height * dp - 4 * dp, paint);
         }

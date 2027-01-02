@@ -109,10 +109,10 @@ class Log {
     // ---- The Gemini key ----
     // Android never copies this folder into the phone's own backup
 
-    private File keyFile() { return new File(context.getNoBackupFilesDir(), "gemini-key"); }
+    private File secret(String name) { return new File(context.getNoBackupFilesDir(), name); }
 
-    synchronized String key() {
-        try (InputStream in = new FileInputStream(keyFile())) {
+    synchronized String key(String name) {
+        try (InputStream in = new FileInputStream(secret(name))) {
             ByteArrayOutputStream all = new ByteArrayOutputStream();
             byte[] part = new byte[1024];
             for (int size; (size = in.read(part)) > 0; ) all.write(part, 0, size);
@@ -122,9 +122,9 @@ class Log {
         }
     }
 
-    synchronized boolean keepKey(String key) {
-        if (key.isEmpty()) return !keyFile().exists() || keyFile().delete();
-        try (OutputStream out = new FileOutputStream(keyFile())) {
+    synchronized boolean keepKey(String name, String key) {
+        if (key.isEmpty()) return !secret(name).exists() || secret(name).delete();
+        try (OutputStream out = new FileOutputStream(secret(name))) {
             out.write(key.getBytes("UTF-8"));
             return true;
         } catch (IOException problem) {

@@ -1,0 +1,920 @@
+{
+"Too Yumm Multigrain Chips Dahi Papdi Chaat": [
+4.5,
+8.5,
+null,
+880.0
+],
+"Too Yumm Multigrain Chips Tangy Tomato": [
+4.2,
+8.3,
+null,
+916.7
+],
+"Too Yumm Veggie Stix Sour Cream & Onion": [
+0.9,
+0.5,
+0.3,
+70.0
+],
+"Too Yumm Veggie Stix Chilli Chataka": [
+0.9,
+0.5,
+0.3,
+70.0
+],
+"Too Yumm Karare Munchy Masala": [
+4.3,
+2.2,
+3.2,
+800.0
+],
+"Too Yumm Karare Noodle Masala": [
+9.4,
+3.7,
+3.7,
+720.0
+],
+"Too Yumm Karare Twisties Masala Blast": [
+4.5,
+4.7,
+3.4,
+970.0
+],
+"Too Yumm Indian Masala Potato Chips": [
+14.0,
+null,
+null,
+null
+],
+"Too Yumm American Cream & Onion Potato Chips": [
+7.4,
+4.7,
+null,
+630.0
+],
+"Too Yumm Classic Salted Potato Chips": [
+14.0,
+null,
+null,
+null
+],
+"Too Yumm Kashmiri Chilli Potato Chips": [
+7.1,
+2.9,
+null,
+630.0
+],
+"Too Yumm Bhoot Potato Chips": [
+8.3,
+2.5,
+null,
+1000.0
+],
+"Too Yumm Smoking Hot Bhoot Wafers": [
+7.0,
+2.9,
+null,
+950.0
+],
+"Too Yumm Spicy & Icy Bhoot Chips": [
+7.1,
+2.9,
+null,
+630.0
+],
+"Too Yumm Spicy Chilli Wafers": [
+8.0,
+4.8,
+2.3,
+610.0
+],
+"Too Yumm Triple Tadka Chips": [
+7.3,
+3.4,
+null,
+920.0
+],
+"Too Yumm Hot & Sweet Chips": [
+7.8,
+5.8,
+null,
+640.0
+],
+"Too Yumm Gourmet Truffle Potato Chips": [
+8.0,
+0.9,
+null,
+640.0
+],
+"Too Yumm Gourmet Thai Green Curry Potato Chips": [
+7.3,
+2.6,
+null,
+830.0
+],
+"Too Yumm Gourmet Himalayan Pink Salt Potato Chips": [
+7.0,
+0.6,
+1.1,
+570.0
+],
+"Too Yumm Aloo Chaat Potato Stix": [
+11.3,
+4.1,
+3.5,
+null
+],
+"Too Yumm Rings Tomato Twist": [
+10.4,
+6.9,
+2.2,
+830.0
+],
+"Too Yumm Cheese Balls": [
+6.7,
+5.8,
+null,
+1000.0
+],
+"Too Yumm Protein Chips Grilled Cheese": [
+5.0,
+3.4,
+6.7,
+1330.0
+],
+"Too Yumm Banana Chips Classic Salted": [
+5.8,
+2.5,
+5.0,
+500.0
+],
+"Too Yumm Bhujia": [
+10.7,
+null,
+null,
+1114.0
+],
+"Too Yumm Aloo Bhujia": [
+7.3,
+0.0,
+null,
+1076.0
+],
+"Too Yumm All in One Namkeen": [
+7.3,
+9.6,
+null,
+560.0
+],
+"Too Yumm K-Bomb Ramen Hot n Spicy": [
+3.7,
+4.0,
+null,
+1852.0
+],
+"Too Yumm K-Bomb Ramen Tom Yum": [
+4.1,
+6.7,
+null,
+null
+],
+"The Theatre Project Cheddar Cheese Popcorn": [
+3.7,
+1.5,
+10.3,
+800.0
+],
+"The Theatre Project Piri Piri & Lime Popcorn": [
+3.7,
+1.5,
+10.3,
+800.0
+],
+"Lay's India's Magic Masala": [
+12.5,
+2.5,
+null,
+993.0
+],
+"Lay's American Style Cream & Onion": [
+14.9,
+3.4,
+null,
+643.0
+],
+"Lay's Classic Salted": [
+15.8,
+0.6,
+null,
+500.0
+],
+"Lay's Spanish Tomato Tango": [
+14.3,
+5.6,
+0.0,
+659.0
+],
+"Lay's West Indies Hot n Sweet Chilli": [
+14.4,
+6.1,
+null,
+664.0
+],
+"Lay's Chile Limon": [
+15.1,
+3.2,
+0.0,
+987.0
+],
+"Lay's Sizzlin' Hot": [
+12.5,
+2.3,
+null,
+555.0
+],
+"Lay's Wafer Style Salt with Pepper": [
+14.8,
+1.3,
+null,
+681.0
+],
+"Lay's Wafer Style Red Chilli": [
+12.7,
+1.0,
+null,
+651.0
+],
+"Lay's Korean Chilli": [
+null,
+null,
+null,
+468.0
+],
+"Lay's Mediterranean Pizza": [
+14.7,
+2.0,
+null,
+488.0
+],
+"Lay's Crispz Herb & Onion": [
+12.2,
+7.2,
+null,
+991.0
+],
+"Lay's Maxx Sizzling Barbeque": [
+14.7,
+4.7,
+null,
+833.0
+],
+"Lay's Gourmet Vintage Cheese & Paprika": [
+11.6,
+3.6,
+null,
+622.0
+],
+"Lay's Gourmet Lime & Cracked Pepper": [
+11.6,
+1.9,
+null,
+656.0
+],
+"Lay's Wavy Cream & Onion": [
+14.9,
+3.4,
+null,
+643.0
+],
+"Doritos Nacho Cheese": [
+11.6,
+4.3,
+null,
+760.0
+],
+"Doritos Sweet Chilli": [
+11.1,
+5.5,
+null,
+575.1
+],
+"Doritos Sizzlin' Hot": [
+11.2,
+4.9,
+null,
+643.0
+],
+"Doritos Dinamita Fiery Lime & Chilli": [
+11.0,
+2.2,
+0.0,
+756.0
+],
+"Doritos Dinamita Sizzlin' Hot": [
+10.6,
+1.4,
+null,
+699.0
+],
+"Kurkure Masala Munch": [
+15.6,
+1.0,
+0.0,
+892.0
+],
+"Kurkure Solid Masti": [
+6.6,
+0.5,
+null,
+878.0
+],
+"Kurkure Green Chutney Style": [
+15.6,
+2.1,
+null,
+959.0
+],
+"Kurkure Chilli Chatka": [
+15.8,
+2.0,
+null,
+723.0
+],
+"Kurkure Naughty Tomato": [
+15.8,
+4.1,
+null,
+566.0
+],
+"Kurkure Schezwan Chutney": [
+15.2,
+4.1,
+null,
+684.0
+],
+"Kurkure Jowar Puffs": [
+6.3,
+3.4,
+null,
+645.0
+],
+"Kurkure Chaat Fills Bhel Chutney": [
+13.4,
+19.1,
+null,
+490.0
+],
+"Uncle Chipps Plain Salted": [
+15.8,
+0.6,
+0.0,
+600.5
+],
+"Cheetos Masala Balls": [
+5.4,
+1.6,
+null,
+862.0
+],
+"Bingo! Original Style Salt Sprinkled Chips": [
+16.2,
+2.0,
+1.1,
+624.0
+],
+"Bingo! Original Style Chilli Sprinkled Chips": [
+14.2,
+1.5,
+null,
+824.6
+],
+"Bingo! Cream & Onion Chips": [
+14.5,
+5.5,
+null,
+944.0
+],
+"Bingo! Knockin' Korean Hot & Spicy Chips": [
+14.5,
+6.4,
+null,
+1031.4
+],
+"Bingo! Himalayan Pink Salt Chips": [
+14.5,
+5.5,
+null,
+944.0
+],
+"Bingo! Thrilling Tomato Chips": [
+14.5,
+5.5,
+null,
+944.0
+],
+"Bingo! Hashtags Cream & Onion": [
+14.7,
+2.4,
+null,
+653.0
+],
+"Bingo! Mad Angles Achaari Masti": [
+13.8,
+6.0,
+null,
+758.8
+],
+"Bingo! Mad Angles Tomato Madness": [
+13.9,
+3.9,
+null,
+632.3
+],
+"Bingo! Mad Angles Red Alert": [
+14.7,
+4.2,
+null,
+982.3
+],
+"Bingo! Mad Angles Pizza Aaaah": [
+14.5,
+3.7,
+null,
+751.0
+],
+"Bingo! Mad Angles Mystery Pickle": [
+14.1,
+4.3,
+null,
+null
+],
+"Bingo! Tedhe Medhe Masala Tadka": [
+15.5,
+1.7,
+null,
+738.4
+],
+"Bingo! Tedhe Medhe Chatpata Twist": [
+16.3,
+4.2,
+null,
+761.2
+],
+"Bingo! Nachos Cheese": [
+10.9,
+0.6,
+null,
+null
+],
+"Bingo! Popped Chips Salt & Pepper": [
+5.1,
+1.6,
+null,
+950.3
+],
+"Bingo! No Rulz Curlz Masala": [
+11.4,
+3.9,
+null,
+1136.2
+],
+"Bingo! Puff Snacks Hot & Sweet": [
+6.5,
+3.5,
+null,
+964.0
+],
+"Bingo! Churros": [
+7.5,
+43.0,
+3.4,
+213.3
+],
+"Amul Butterscotch Cone (Tricone)": [
+13.5,
+17.8,
+null,
+null
+],
+"Amul Cookie Crunch Cone (Tricone)": [
+16.9,
+35.5,
+null,
+50.9
+],
+"Amul Black Currant Cone (Tricone)": [
+10.9,
+21.4,
+null,
+58.4
+],
+"Amul Dark Chocolate Cone (Tricone)": [
+11.4,
+20.0,
+null,
+34.6
+],
+"Amul Pista Malai Kulfi": [
+12.6,
+25.6,
+null,
+58.0
+],
+"Amul Badshahi Kulfi": [
+12.8,
+28.0,
+null,
+64.0
+],
+"Amul Kashmiri Kulfi": [
+8.8,
+15.0,
+0.0,
+null
+],
+"Amul Mawa Malai Kulfi": [
+15.6,
+24.0,
+null,
+60.0
+],
+"Amul Bombay Dry Fruit Kulfi": [
+8.3,
+20.4,
+null,
+55.3
+],
+"Amul Aamras Kulfi": [
+4.6,
+22.2,
+null,
+32.4
+],
+"Amul Shahi Gulkandi Kulfi": [
+8.3,
+23.6,
+null,
+57.4
+],
+"Amul Coffee Bar": [
+17.6,
+22.4,
+null,
+49.0
+],
+"Amul Chocobar Probiotic Gold": [
+15.9,
+null,
+null,
+null
+],
+"Amul Dark Chocobar": [
+17.6,
+24.0,
+null,
+45.2
+],
+"Amul Epic Almond Gold Bar": [
+18.4,
+23.5,
+null,
+35.1
+],
+"Amul Epic Choco Truffle Bar": [
+9.3,
+14.1,
+2.2,
+141.0
+],
+"Amul Frostik Gold Bar": [
+24.6,
+24.3,
+null,
+37.7
+],
+"Amul Dark Frostik Bar": [
+22.0,
+21.8,
+null,
+41.7
+],
+"Amul Ice Lickz Orange": [
+0.0,
+22.4,
+null,
+0.0
+],
+"Amul Vanilla Ice Cream": [
+7.8,
+20.8,
+null,
+52.0
+],
+"Amul Butterscotch Ice Cream": [
+8.3,
+24.4,
+null,
+54.0
+],
+"Amul Rajbhog Ice Cream": [
+9.4,
+21.8,
+null,
+49.0
+],
+"Amul Choco Chips Ice Cream": [
+8.3,
+24.4,
+null,
+54.0
+],
+"Amul King Alphonso Mango Ice Cream": [
+7.0,
+21.7,
+null,
+49.0
+],
+"Amul Chocolate Brownie Ice Cream": [
+7.6,
+22.3,
+null,
+46.0
+],
+"Amul Vanilla Gold Ice Cream": [
+7.8,
+20.8,
+null,
+52.0
+],
+"Amul Fruit n Nut Fantasy Ice Cream": [
+7.6,
+22.3,
+null,
+49.0
+],
+"Amul American Nuts Ice Cream": [
+7.6,
+21.6,
+null,
+49.0
+],
+"Amul Sugar Free Shahi Anjir Ice Cream": [
+3.1,
+10.7,
+null,
+46.0
+],
+"Amul Gudbud Sundae": [
+7.1,
+27.5,
+null,
+50.7
+],
+"Amul Tender Coconut Ice Cream": [
+7.2,
+25.4,
+null,
+47.8
+],
+"Amul Ice Malai Ice Cream": [
+7.8,
+5.8,
+null,
+52.2
+],
+"Amul Sky Scooper": [
+11.0,
+23.4,
+null,
+68.8
+],
+"Amul Berry Dazzle Ice Cream": [
+6.5,
+25.9,
+null,
+49.0
+],
+"Amul Chocolate Magic Sundae": [
+11.1,
+26.5,
+null,
+44.0
+],
+"Amul Double Sundae": [
+6.9,
+23.2,
+0.0,
+0.0
+],
+"Amul Caramel Chocolate Gold Ice Cream": [
+6.9,
+25.5,
+null,
+46.0
+],
+"Amul Choco Crackle Ice Cream": [
+8.3,
+24.4,
+null,
+54.0
+],
+"Amul Afghan Dry Fruit Ice Cream": [
+7.6,
+22.3,
+null,
+49.0
+],
+"Amul Tru Santra Mantra Ice Cream": [
+6.6,
+25.2,
+null,
+50.8
+],
+"Amul Tru Chikoo Charm Ice Cream": [
+6.7,
+24.6,
+null,
+51.0
+],
+"Amul Tru Sitaphal Bliss Ice Cream": [
+7.0,
+21.2,
+null,
+76.1
+],
+"Amul Vanilla Sandwich Ice Cream": [
+6.8,
+44.3,
+null,
+147.2
+],
+"Amul Chocolate Brownie Sandwich Gold": [
+8.6,
+25.7,
+null,
+26.8
+],
+"Amul Milk Chocolate": [
+19.8,
+40.0,
+8.1,
+30.1
+],
+"Amul Dark Chocolate": [
+18.6,
+42.0,
+9.3,
+38.0
+],
+"Amul Bitter Chocolate 75%": [
+22.2,
+25.3,
+0.0,
+0.0
+],
+"Amul Bitter Intense Chocolate 90%": [
+22.2,
+10.8,
+null,
+58.0
+],
+"Amul Sugar Free Dark Chocolate": [
+20.7,
+0.5,
+null,
+38.0
+],
+"Kwality Wall's Cornetto Butterscotch": [
+10.2,
+28.2,
+1.8,
+104.8
+],
+"Kwality Wall's Cornetto Double Chocolate": [
+10.5,
+25.6,
+2.5,
+null
+],
+"Kwality Wall's Cornetto Choco Vanilla": [
+7.7,
+24.7,
+1.9,
+111.3
+],
+"Kwality Wall's Cornetto Disc Oreo": [
+10.7,
+29.4,
+0.0,
+73.6
+],
+"Kwality Wall's Cornetto Disc Choco Brownie": [
+10.7,
+29.4,
+0.0,
+73.6
+],
+"Kwality Wall's Chocolate Feast": [
+21.0,
+30.0,
+null,
+69.4
+],
+"Kwality Wall's Oreo & Cream Tub": [
+6.6,
+23.8,
+0.6,
+88.7
+],
+"Kwality Wall's Choco Brownie Fudge Ice Cream": [
+6.2,
+26.0,
+1.8,
+96.7
+],
+"Kwality Wall's Vanilla Ice Cream": [
+8.3,
+22.4,
+0.2,
+67.9
+],
+"Magnum Almond": [
+13.6,
+26.8,
+1.1,
+71.0
+],
+"Magnum Chocolate Truffle": [
+12.9,
+26.0,
+2.4,
+71.4
+],
+"Magnum Brownie": [
+13.4,
+26.9,
+1.6,
+79.0
+],
+"Havmor Zulubar Dark Crunch": [
+19.8,
+33.9,
+null,
+null
+],
+"Haldiram's Bhujia Sev": [
+11.5,
+0.0,
+4.8,
+771.0
+],
+"Haldiram's Aloo Bhujia": [
+16.4,
+0.0,
+4.0,
+246.0
+],
+"Haldiram's Moong Dal": [
+5.6,
+0.0,
+7.5,
+390.0
+],
+"Haldiram's Mast Masala Chips": [
+16.0,
+0.3,
+null,
+907.0
+],
+"Pringles Desi Masala Tadka": [
+12.6,
+1.5,
+null,
+837.0
+],
+"ACT II Classic Salted Popcorn": [
+13.0,
+0.0,
+11.0,
+1000.0
+],
+"Crax Curls Chatpata Masala": [
+10.8,
+2.3,
+null,
+1380.0
+],
+"Crax Corn Rings Tangy Tomato": [
+11.5,
+8.0,
+null,
+1656.0
+],
+"Crax Ragi Chips": [
+3.8,
+3.7,
+6.1,
+735.0
+]
+}

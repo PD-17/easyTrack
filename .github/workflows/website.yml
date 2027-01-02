@@ -1,0 +1,27 @@
+# Puts the web app online with GitHub Pages after every push. In the repository's Settings, under Pages, the source must be "GitHub Actions".
+name: Website
+on:
+  push:
+    paths: ["web/**", "android-app/app/**", ".github/workflows/website.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: website
+jobs:
+  publish:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 web/build.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/_site
+      - id: publish
+        uses: actions/deploy-pages@v5

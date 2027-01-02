@@ -1,0 +1,309 @@
+# Packaged snacks and ice creams. tools/make_packets.py turns this into app/packets.js.
+# [Brand | category]
+# name | kcal protein carbs fat, per 100 g (or "/77" when they're for 77 g) | where from | pack sizes, the usual one first | other names
+# Where from: L = shop listing (Zepto, Indian Packaged Foods), O = label photo (Open Food Facts), M = the maker's own site, S = a similar product of the same brand
+# Pack size: grams@price, "*" when two shops agree on it, "~" when the weight is worked out from the volume, "=" and its own label. "-" is no known price.
+
+[Too Yumm | SNACKS]
+Multigrain Chips Dahi Papdi Chaat | 464 7.9 67 18.3 | LO | 41@20 70@35 | too yumm multigrain chips, too yumm dahi papdi chaat, too yumm multigrain
+Multigrain Chips Tangy Tomato | 467 7.5 66.7 18.3 | O | 50@20 |
+Veggie Stix Sour Cream & Onion | 478 5.8 66 21.4 | LO | 43@20 70@35 | too yumm veggie stix, too yumm veggie sticks, too yumm veggie sticks sour cream & onion
+Veggie Stix Chilli Chataka | 467 5.7 65 20.3 | LO | 70@35* |
+Karare Munchy Masala | 468 5.5 72 17.7 | LO | 72@25* | too yumm karare, too yumm munchy masala, too yumm karare masala
+Karare Noodle Masala | 485 5.9 69 20.7 | LO | 72@25 80@20 100@35 | too yumm noodle masala, too yumm noodles masala
+Karare Chilli Achari | 486 7 67 21.1 | L | 72@25* 43@10 100@35 | too yumm chilli achari
+Karare Twisties Masala Blast | 471 5.9 68 19.5 | O | 65@- |
+Bhoot Karare | 480 5.4 68 20.5 | L | 72@20 80@25 | too yumm karare bhoot, too yumm bhoot karare spicy chilli
+Korean Karare Hot & Spicy | 480 5.4 68 20.5 | S | 90@35 | too yumm korean karare
+Indian Masala Potato Chips | 552 7.3 55 33.5 | LO | 50@25 79@49 | too yumm indian masala, too yumm masala chips
+American Cream & Onion Potato Chips | 541 7.4 55 32.5 | LO | 52@20 79@49 | too yumm cream & onion, too yumm cream and onion, too yumm american cream and onion
+Classic Salted Potato Chips | 554 6.8 55 34 | LO | 45@20 82@45 | too yumm salted chips, too yumm classic salted
+Kashmiri Chilli Potato Chips | 530 8.7 54 30.8 | LO | 50@25 79@45 | too yumm kashmiri chilli, too yumm kashmiri mirchi
+Spanish Tomato Potato Chips | 541 7.4 55 32.5 | S | 44@20 | too yumm spanish tomato, too yumm tomato chips
+Bhoot Potato Chips | 536 6.9 55 32.2 | LO | 46@20 79@55 | too yumm bhoot, too yumm bhoot chips, too yumm bhoot spicy chilli
+Smoking Hot Bhoot Wafers | 518 7.4 57 28.9 | LO | 40@20 79@55 | too yumm bhoot wafers
+Spicy & Icy Bhoot Chips | 528 7.8 58 29.4 | LO | 82@60 | too yumm spicy and icy bhoot
+Spicy Chilli Wafers | 559 6.4 55 35 | LO | 72@45 | too yumm wafers
+Triple Tadka Chips | 539 8.9 54 31.7 | O | 79@55 | too yumm triple tadka
+Hot & Sweet Chips | 548 8.1 54 33.3 | O | 79@55 | too yumm hot and sweet
+Gourmet Truffle Potato Chips | 534 6.1 59 32.9 | O | 50@55 | too yumm truffle chips
+Gourmet Thai Green Curry Potato Chips | 539 6.9 57 31.5 | O | 50@55 | too yumm thai green curry
+Gourmet Himalayan Pink Salt Potato Chips | 538 7.6 58 30.8 | O | 50@55 | too yumm lightly salted, too yumm pink salt
+Aloo Chaat Potato Stix | 488 6.2 65 22.4 | LO | 70@55 | too yumm aloo chaat, too yumm potato stix
+Rings Tomato Twist | 484 6 68 21.1 | LO | 70@45 | too yumm rings, too yumm tomato rings
+Cheese Balls | 505 6.6 65 24.3 | LO | 40@35* |
+Cornado Cheesy Puffs | 472 5.2 69 19.6 | L | 55@35* | too yumm cornado, too yumm cheesy puffs
+Curly Kraze | 509 4.6 64 26 | L | 50@35* |
+Savage Masala Puffs | 469 5.7 65 20.5 | L | 75@60* |
+Protein Chips Grilled Cheese | 480 17.3 52 22.4 | O | 60@55 | too yumm protein chips
+Protein Chips Masala Magic | 480 17.3 52 22.4 | S | 60@50 |
+Banana Chips Classic Salted | 495 2.4 70 22.8 | LO | 60@52* | too yumm banana chips, too yumm salted banana chips
+Banana Chips Masala | 486 2 68 22.7 | L | 60@52* |
+Banana Chips Spicy Korean | 491 2.4 70 22.7 | L | 60@52* | too yumm korean banana chips
+Banana Chips Pink Salt Nendran | 495 2.4 70 22.8 | S | 60@52 | too yumm nendran chips
+Bhujia | 604 11.3 37 45.4 | LO | 110@55 140@55 | too yumm bikaneri bhujia, too yumm namkeen bikaneri bhujia
+Aloo Bhujia | 531 10.9 52 30.9 | LO | 125@70 140@55 |
+Moong Dal | 469 21.7 56 17.8 | L | 110@55* |
+All in One Namkeen | 570 9 48 37.7 | LO | 110@55 200@65 400@125* | too yumm all in one, too yumm namkeen
+Salted Peanuts | 613 26.1 16 51 | L | 180@55 | too yumm peanuts
+Tasty Nuts | 590 27.1 21 45.9 | L | 110@55 200@65 |
+Jhal Muri | 464 7.9 67 18.3 | S | 100@55 |
+Salted Cashews | 604 20.7 26 46.3 | L | 120@299 | too yumm cashews
+Achaari Cashews | 586 23.3 25 43.5 | L | 36@99 |
+Peri Peri Cashews | 591 19.3 29 44.1 | L | 36@99 |
+Salted Almonds | 637 21 20 52.4 | L | 120@299 | too yumm almonds
+Coffee Almonds | 624 22.2 25 48.6 | L | 36@99 |
+[Too Yumm | INSTANT FOOD]
+K-Bomb Ramen Hot n Spicy | 431 11.4 66 13.7 | LO | 79@52* | too yumm k-bomb, too yumm ramen, too yumm k bomb, too yumm k-bomb ramen, too yumm noodles, k-bomb, k bomb
+K-Bomb Ramen Tom Yum | 438 9 65 15.9 | LO | 79@52* |
+K-Bomb Ramen Mi Goreng | 452 8.2 65 17.5 | L | 80@40 |
+K-Bomb Ramen Sichuan | 440 9.8 63 16.5 | L | 79@50* |
+K-Bomb Fusion Masala Mania | 465 9.6 63 19.3 | L | 70@52* |
+
+[The Theatre Project | SNACKS]
+Cheddar Cheese Popcorn | 503.4 7.4 65.9 21.05 | LO | 30@30* 60@60* | theatre project popcorn, theatre project cheddar popcorn, theatre project cheese popcorn
+Movie Theatre Butter Popcorn | 504.8 7 66.8 21 | L | 27@30 45@60* | theatre project butter popcorn
+Piri Piri & Lime Popcorn | 500 7.5 65.2 20.95 | LO | 30@30 60@60 | theatre project peri peri popcorn, theatre project piri piri popcorn
+Caramel Popcorn | 435.7 4.1 79.5 10.5 | L | 20@20 55@50 75@200=75 g tin |
+Cheese & Caramel Popcorn | 486.1 5 70.8 18.7 | L | 20@30 55@60 75@200*=75 g tin |
+Black Truffle & Pepper Popcorn | 515.3 7.4 67.5 21.7 | L | 42@225* | theatre project truffle popcorn
+Dark Chocolate Almond Popcorn Tin | 472.2 4.3 75.2 16.2 | L | ~75@230 | theatre project chocolate popcorn
+Hot & Sweet Chilli Kettle Chips | 530 7.58 61.2 28.33 | L | 42@40* 72@60 82@90 | theatre project chips, theatre project kettle chips, theatre project hot and sweet, theatre project hot and sweet chips
+New York Pizza Kettle Chips | 528.4 7.6 63 27.4 | L | 42@40* 72@60 82@90 | theatre project pizza chips
+Exotic Indian Spices Kettle Chips | 533.3 7.7 61.5 28.5 | L | 42@40* 72@60 82@90 | theatre project masala chips
+Sour Cream & Onion Kettle Chips | 528.7 7.56 63.2 27.3 | L | 42@40* 72@60 82@90 | theatre project cream and onion
+Piri Piri & Lime Kettle Chips | 535.5 7.22 61.8 28.8 | L | 42@40* 72@60 82@90 | theatre project peri peri chips, theatre project piri piri chips
+Original Sea Salt Kettle Chips | 530 7.58 61.2 28.33 | S | 42@40* 72@60 82@90 | theatre project salted chips, theatre project sea salt
+Jalapeno & Cream Cheese Chips | 530 7.58 61.2 28.33 | S | 42@30 |
+Crinkle Cut Chips Cream & Onion | 528.7 7.56 63.2 27.3 | L | 33@20 |
+Crinkle Cut Chips Hot & Sweet | 530 7.58 61.2 28.33 | L | 33@20 |
+Crinkle Cut Chips Exotic Spices | 533.3 7.7 61.5 28.5 | L | 33@20 |
+Air Popped Chips Cheddar | 485.6 10.6 68.5 18.8 | L | 51@60* | theatre project air popped
+Air Popped Chips Peri Peri | 484.4 10.2 68.6 18.8 | L | 51@60* |
+Air Popped Chips Himalayan Salt & Pepper | 484.4 10.2 68.6 18.8 | S | 51@60* 21@30 |
+Nachos with Dip Cheese Blockbuster | 500 7 61 25 | L | 140@150* | theatre project nachos
+Nachos with Dip Jalapeno | 482 7 68 21 | L | 140@150* |
+
+[Lay's | SNACKS]
+India's Magic Masala | 539 6.9 53.4 33.1 | LO | 48@20 27@10 54@25 82@48 180@85 | lays magic masala, lays masala, lays indian magic masala, blue lays, lays blue
+American Style Cream & Onion | 537 6.7 53 33.1 | LO | 48@20 27@10 54@25 82@48 143@78 | lays cream and onion, lays cream & onion, lays american cream and onion, green lays, lays green, lays onion, lays cream onion
+Classic Salted | 553 6.7 52.6 35.1 | LO | 48@20 13.5@5 78@48 | lays salted, lays classic, yellow lays, lays yellow, lays plain salted
+Spanish Tomato Tango | 525 6.4 53.1 31.9 | LO | 48@20 12.5@5 78@50 | lays tomato, lays tomato tango, red lays, lays red, lays spanish tomato
+West Indies Hot n Sweet Chilli | 534 6.4 55.1 32 | LO | 48@20 14@5 27@10 78@30 80@40 | lays hot and sweet, lays hot n sweet, lays west indies, lays sweet chilli, lays hot and sweet chilli
+Chile Limon | 536 6.4 52.3 33.5 | LO | 48@20 32.5@10 58@25 | lays chilli lemon, lays chili limon, lays lemon, lays chile lemon
+Sizzlin' Hot | 538 6.6 53.9 33 | LO | 48@20* | lays sizzling hot
+Wafer Style Salt with Pepper | 539 6.5 53.2 33.3 | LO | 48@20* | lays salt and pepper, lays wafers salt and pepper, lays wafer style
+Wafer Style Red Chilli | 543 6.9 53.6 33.4 | LO | 82@48* 23@10 | lays red chilli, lays wafers red chilli
+Wafer Style Himalayan Pink Salt | 539 6.5 53.2 33.3 | S | 48@20* | lays pink salt
+Korean Chilli | 538 6.4 54.4 32.8 | LO | 78@50* | lays korean
+Mexican Salsa | 536 6.5 53.7 32.8 | L | 78@50* | lays salsa
+Mediterranean Pizza | 538 6.5 54.2 32.9 | LO | 78@50* | lays pizza
+Hot Chips Asian Fiery | 540 6.9 52.1 33.5 | L | 54@25 |
+Crispz Herb & Onion | 511 5.2 61.9 27 | LO | 47@20 28@10 | lays crispz, lays herb and onion
+Maxx Sizzling Barbeque | 533 6.6 53.3 32.6 | LO | 56@30 | lays maxx, lays barbeque, lays bbq
+Maxx Macho Chilli | 533 6.6 53.3 32.6 | S | 58@30* |
+Maxx Peppery Cheddar | 533 6.6 53.3 32.6 | S | 58@30* |
+Maxx Shanghai Chicken | 533 6.6 53.2 32.6 | L | 48@25 |
+Gourmet Vintage Cheese & Paprika | 507 7.6 61.2 25.8 | LO | 80@50 55@30 | lays gourmet, lays gourmet cheese
+Gourmet Lime & Cracked Pepper | 506 7.5 61.2 25.7 | LO | 80@50 55@30 | lays gourmet lime
+Gourmet Thai Sweet Chilli | 507 7.6 61.2 25.8 | S | 80@50 55@30 |
+Shapez Heartiez | 537 6.7 53 33.1 | S | 47@20 | lays heartiez
+Wavy Cream & Onion | 537 6.7 53 33.1 | LO | 40@25 |
+
+[Doritos | SNACKS]
+Nacho Cheese | 505 7.1 63.8 24.6 | LO | 60@35 25@10 142@86 | doritos, doritos cheese, doritos nacho
+Sweet Chilli | 505 6.8 64 24.7 | LO | 60@35 75@50 142@90 | doritos sweet chilli flavour
+Sizzlin' Hot | 520 7.4 60.4 27.7 | LO | 56@30 78@50 | doritos sizzling hot
+Jalapeno Salsa Mexicana | 506 7.1 63.6 25 | L | 75@48* | doritos jalapeno, doritos salsa
+Cool Ranch | 505 7.2 63.7 25 | L | 75@48* |
+Dinamita Fiery Lime & Chilli | 513 6.8 62.6 26.1 | LO | 56@30* | doritos dinamita, doritos fiery lime, doritos dynamita
+Dinamita Sizzlin' Hot | 512 6.8 63 26 | O | 56@30 |
+Masala Mayhem | 505 7.1 63.8 24.6 | S | 25@10 100@50 | doritos masala
+
+[Kurkure | SNACKS]
+Masala Munch | 554 6 57.5 33.4 | LO | 80@20 44@10 94@30 | kurkure, kurkure masala, orange kurkure
+Solid Masti | 528 8.6 58.7 28.7 | LO | 61@20* 40@10 | kurkure solid masti masala
+Green Chutney Style | 562 5.7 56.2 35 | LO | 70@20 45@10 | kurkure green chutney, green kurkure
+Chilli Chatka | 558 5.6 56.2 34.5 | LO | 70@20 45@10 | kurkure red chilli chatka, kurkure chilli chataka
+Naughty Tomato | 561 6 53.6 35.7 | LO | 75@20 45@10 | kurkure tomato
+Schezwan Chutney | 557 5.5 57.8 33.7 | LO | 70@20 33@10 | kurkure schezwan
+Puffcorn Yummy Cheese | 519 6.3 62.3 27.1 | L | 84@48 28@10 | kurkure puffcorn, puffcorn, kurkure cheese, kurkure cheese puffs
+Jowar Puffs | 519 6.7 59.2 28.4 | LO | 56@20* |
+Playz Puff Masala Munch | 498 6.8 65.9 23 | L | 55@20 | kurkure playz
+Chaat Fills Bhel Chutney | 517 5.1 62.8 27.3 | O | 40@20 | kurkure chaat fills
+Chatpata Cheese | 554 6 57.5 33.4 | S | 72@20 |
+
+[Uncle Chipps | SNACKS]
+Spicy Treat | 536 6.8 54.2 32.4 | L | 48@20 14@5 80@48 | uncle chips spicy treat, uncle chips spicy, uncle chipps spicy
+Plain Salted | 548 6.7 52 35 | LO | 50@20 30@10 80@48 | uncle chips plain salted, uncle chips salted, uncle chipps salted
+
+[Cheetos | SNACKS]
+Masala Balls | 504 8.2 65.7 23.1 | LO | 28@10 | cheetos, cheetos masala puffs
+Cheese Puffs | 518 6.6 61.6 27.2 | L | 28@10 | cheetos cheese
+
+[Bingo! | SNACKS]
+Original Style Salt Sprinkled Chips | 561 6.9 54.8 34.9 | O | 42@20 75@50 | bingo salted, bingo original, bingo slayin salt, bingo plain salted
+Original Style Chilli Sprinkled Chips | 531 7.1 50.5 33.4 | LO | 42@20 75@50 | bingo chilli sprinkled, bingo red chilli
+Cream & Onion Chips | 543 8.4 54.5 32.3 | LO | 41@20 80@50 | bingo cream and onion, bingo cream & onion
+Knockin' Korean Hot & Spicy Chips | 533 7.3 54.5 32.4 | O | 42@20 80@50 | bingo korean, bingo hot and spicy korean
+Himalayan Pink Salt Chips | 552 8.3 54.2 34.3 | LO | 42@20 80@50 | bingo pink salt
+Masala Massacre Chips | 543 8.4 54.5 32.3 | S | 42@20 80@50 | bingo masala chips
+Thrilling Tomato Chips | 535 7.5 55.5 32 | O | 42@20 80@50 | bingo tomato chips, bingo tomato
+Butter Garlic Chips | 543 8.4 54.5 32.3 | S | 42@20 80@50 |
+Hashtags Cream & Onion | 539.9 7.1 56.1 31.9 | O | 53@30 | bingo hashtags
+Mad Angles Achaari Masti | 526 5.6 61.2 29.5 | LO | 60@20 27@10 100@50 | mad angles, bingo mad angles, bingo mad angles achari masti
+Mad Angles Masala Madness | 521 6.3 61 28.9 | L | 60@20 27@10 100@50 | mad angles masala, bingo mad angles mmmmm masala, bingo mad angles masala
+Mad Angles Tomato Madness | 530 6.6 60.1 29.9 | O | 66@20 27@10 106@50 | mad angles tomato
+Mad Angles Red Alert | 534 6.9 56.2 32.1 | O | 60@20 27@10 100@50 |
+Mad Angles Pizza Aaaah | 531 7.4 57.3 31.1 | O | 60@20 27@10 100@50 | mad angles pizza
+Mad Angles Mystery Pickle | 536 5.9 58.3 31.7 | O | 60@20 27@10 100@50 |
+Mad Angles Very Peri Peri | 526 5.6 61.2 29.5 | S | 60@20 27@10 100@50 | mad angles peri peri
+Tedhe Medhe Masala Tadka | 546 5.5 57.3 32.8 | LO | 70@20 | tedhe medhe, bingo tedhe medhe, bingo tedha medha
+Tedhe Medhe Chatpata Twist | 551 7.7 52.9 35.2 | O | 70@20 |
+Nachos Cheese | 501 6.9 65.3 24.1 | O | 68@50 | bingo nachos
+Popped Chips Sour Cream & Herbs | 491 6.9 67.4 22 | LO | 43@50 | bingo popped chips, bingo popped
+Popped Chips Indian Spice Mix | 486 6.9 66.9 22.1 | L | 43@50 |
+Popped Chips Salt & Pepper | 489 6.8 66.7 22.1 | O | 43@50 |
+No Rulz Curlz Masala | 496 6.1 64.3 24.7 | O | 53@20 80@50 | bingo no rulz
+Puff Snacks Hot & Sweet | 535 6 62.5 29 | O | 48@20 80@60 | bingo puffs
+Churros | 483 5.9 71.4 20.1 | O | 60@100 |
+
+[Amul | ICEREAMES]
+Butterscotch Cone (Tricone) | 331 4.9 32.9 19.9 | MO | 77@35 | amul butterscotch cone, amul tricone butterscotch, amul tricone, amul cone
+Choco Crunch Cone (Tricone) | 262 4.1 27 15.5 /77 | M | 77@35 | amul chocolate cone, amul choco crunch, amul tricone choco crunch
+Cookie Crunch Cone (Tricone) | 361 4.1 37.2 21.8 | MO | 72@35 | amul cookie crunch, amul cookie cone
+Vanilla & Strawberry Cone (Tricone) | 330 5.1 31.8 20.3 | M | 77@35 | amul strawberry cone, amul 2 in 1 cone
+Choco Vanilla Cone (Tricone) | 312 4.7 36.1 16.6 | M | 77@30 | amul choco vanilla, amul choco vanilla cone
+Vanilla Cone (Tricone) | 232 3.5 24.5 13.2 /77 | M | 77@30 | amul vanilla cone
+Black Currant Cone (Tricone) | 240 3.3 23.8 12.6 /77 | O | 77@30 | amul black currant, amul blackcurrant cone, amul black currant cone
+Belgian Chocolate Cone (Tricone) | 265 3.3 29 17.3 /77 | LM | 77@50 | amul belgian chocolate cone, amul belgian chocolate
+Kesar Pista Cone (Tricone) | 241 3.9 24.4 15.9 /77 | M | 77@40 | amul kesar pista cone
+Pista Badam Cone (Tricone) | 320 4.6 32.2 19.2 | M | 77@35 | amul pista badam, amul pista badam cone
+Gold Butterscotch Cone (Tricone) | 280 3.7 24.7 16.4 /78 | M | 78@45 | amul gold butterscotch cone
+Dark Chocolate Cone (Tricone) | 207.5 3.2 21.1 13.5 /77 | O | 77@45 | amul dark chocolate cone
+Double Chocolate Cone (Tricone) | 262 4.1 27 15.5 /77 | S | 77@40 | amul double chocolate cone
+Gold Chocolate Cone (Tricone) | 265 3.3 29 17.3 /77 | S | 77@50 | amul gold chocolate cone
+Gold Coffee Cone (Tricone) | 280 3.7 24.7 16.4 /78 | S | 78@40 | amul coffee cone
+Rajbhog Malai Kulfi | 185 2.2 13.7 13.7 /50 | M | 50@30 | amul rajbhog kulfi
+Pista Malai Kulfi | 182 2.3 12.8 13.7 /50 | MO | 50@30 | amul pista kulfi, amul malai kulfi, amul kulfi
+Badshahi Kulfi | 187 2.1 14.6 13.6 /50 | MO | 50@25 |
+Kashmiri Kulfi | 113 2.1 10.5 7 /48 | MO | 48@20 |
+Rajasthani Kulfi | 113 2.1 10.5 7 /48 | M | 48@20 |
+Punjabi Kulfi | 112 2.1 10.5 6.9 /48 | MO | 48@25 200@-=4 pack | amul tille wali kulfi, amul punjabi kulfi mawa elaichi
+Kaju Malai Kulfi | 116 2.3 9.9 7.6 /46 | M | 46@- |
+Rabdi Kulfi | 75 1.3 6.9 4.6 /32 | M | 32@- |
+Rajwadi Kulfi | 70 1.3 6.5 4.4 /30 | M | 30@- |
+Mawa Malai Kulfi | 162 2.3 12.3 11.8 /50 | O | ~50@30 | amul mawa kulfi
+Bombay Dry Fruit Kulfi | 262 5.74 22.1 17 | O | ~48@25 | amul bombay kulfi, amul dry fruit kulfi
+Aamras Kulfi | 170 2.2 23.2 7.8 | O | ~48@20 | amul mango kulfi
+Shahi Gulkandi Kulfi | 236 4.3 23.6 13.8 | O | 47@- | amul gulkand kulfi
+Matka Kulfi Shahi Pista | 233 4.4 21.9 14.4 | S | ~60@65 | amul matka kulfi
+Coffee Bar | 158 1.8 11.8 11.8 /49 | MO | 49@20 | amul coffee ice cream bar
+Chocobar Probiotic Gold | 138 1.6 9.7 10.4 /42 | MO | 42@25 | amul chocobar, amul choco bar, amul chocolate bar ice cream, chocobar, choco bar
+Dark Chocobar | 333.3 4.5 24.5 24 | O | ~42@25 | amul dark chocobar
+Epic Almond Gold Bar | 205 2.3 14.4 15.7 /55 | MO | 55@100 | amul epic, amul epic almond, amul epic choco almond
+Epic Choco Truffle Bar | 339 7.1 41.1 15.5 | O | 55@100 | amul epic truffle, amul epic choco truffle
+Epic Strawberry Twist Bar | 205 2.3 14.4 15.7 /55 | S | 55@100 | amul epic strawberry
+Frostik Gold Bar | 421 4.4 28.7 33 | LO | ~61@45 | amul frostik, amul frostik gold
+Dark Frostik Bar | 408.3 4.5 24.7 32.3 | O | ~60@40 | amul dark frostik, amul frostik dark chocolate
+Ice Lickz Orange | 48 0 12.1 0 /54 | MO | 54@- | amul orange bar, amul ice lickz, amul orange candy
+Vanilla Ice Cream | 215 3.7 20.8 13 | MO | 67@-=1 cup ~270@95=500 ml tub ~540@195=1 L tub | amul vanilla, amul vanilla royale, amul ice cream, amul vanilla magic
+Strawberry Ice Cream | 215 3.7 20.8 13 | M | 67@-=1 cup | amul strawberry
+Chocolate Ice Cream | 222 4.4 24.4 12.2 | MO | 67@-=1 cup |
+Butterscotch Ice Cream | 251 4.1 26 14.5 | LMO | 67@40=1 cup ~270@115=500 ml tub ~400@200=750 ml tub ~540@215=1 L tub | amul butterscotch, amul butterscotch bliss, amul butterscotch gold, amul gold butterscotch bliss
+Rajbhog Ice Cream | 259 5.2 23.1 16.5 | MO | 67@-=1 cup ~540@260=1 L tub | amul rajbhog
+Choco Chips Ice Cream | 246 4.4 27.6 13.5 | MO | 67@50=1 cup ~270@120=500 ml tub ~540@230=1 L tub | amul choco chips, amul chocochips, amul chocolate chip ice cream
+King Alphonso Mango Ice Cream | 206 3.5 21.8 11.7 | MO | 67@35=1 cup ~270@115=500 ml tub ~540@215=1 L tub | amul mango ice cream, amul king alphonso, amul alphonso, amul king alphonso gold
+Chocolate Brownie Ice Cream | 227 4.9 26.4 11.6 | MO | 67@-=1 cup ~270@120=500 ml tub ~540@230=1 L tub | amul chocolate brownie, amul brownie ice cream
+Cookies n Cream Ice Cream | 228 3.8 24.3 13.3 | M | 67@40=1 cup ~540@260=1 L tub | amul cookies and cream, amul cookies n cream, amul cookies and cream ice cream
+Kaju Draksh Ice Cream | 250 4.6 24.1 15.1 | LM | ~54@30=1 cup | amul kaju draksh, amul kaju kismis ice cream
+Kesar Pista Royale Ice Cream | 233 4.6 21.2 14.7 | M | 67@-=1 cup | amul kesar pista, amul kesar pista ice cream
+Tutti Frutti Ice Cream | 197 3.5 20.2 11.4 | M | 67@-=1 cup ~540@260=1 L tub | amul tutti frutti
+Vanilla Gold Ice Cream | 216 3.7 20.9 13 | MO | 67@-=1 cup ~540@230=1 L tub | amul vanilla gold
+Fruit n Nut Fantasy Ice Cream | 226 4 23.6 13.6 | LMO | 69@50=1 cup ~270@120=500 ml tub ~540@230=1 L tub | amul fruit n nut ice cream, amul fruit and nut ice cream, amul fruit n nut fantasy
+American Nuts Ice Cream | 237 4.3 22.9 14.3 | MO | 67@35=1 cup | amul american nuts
+Golden Pearl Ice Cream | 157 2.7 16.5 9 /67 | M | 67@35=1 cup | amul golden pearl
+Coffee Ice Cream | 166 3.3 17.2 10.1 /67 | M | 67@40=1 cup |
+Sugar Free Vanilla Ice Cream | 86 2.6 15.9 4 /67 | M | 67@40=1 cup | amul sugar free ice cream
+Sugar Free Shahi Anjir Ice Cream | 116 2.5 19.6 3.6 /67 | MO | 67@50=1 cup ~270@160=500 ml tub | amul anjir ice cream, amul sugar free anjir
+Creme Rich Almond Fudge Ice Cream | 243 4.3 21 16 /87 | M | 87@50=1 cup | amul creme rich, amul almond fudge
+Creme Rich Caramel Ice Cream | 214 3.3 18.9 13.9 /87 | L | 87@50=1 cup |
+Wild Berry Frozen Yoghurt | 116 2.1 16.9 4.5 /67 | MO | 67@35=1 cup | amul frozen yogurt, amul frozen yoghurt, amul wild berry
+Gudbud Sundae | 183 3.1 22.8 9.4 /75 | O | 75@45=1 cup | amul gudbud, amul gadbad
+Tender Coconut Ice Cream | 237.3 3.9 25.7 13.3 | O | 67@50=1 cup ~540@325=1 L tub | amul tender coconut, amul coconut ice cream
+Ice Malai Ice Cream | 235.8 3.7 26 13 | O | 67@50=1 cup | amul ice malai
+Sky Scooper | 324.7 4.8 27.7 22.3 | O | 77@40=1 cup |
+Berry Dazzle Ice Cream | 145 2.3 17.7 7.1 /67 | O | 67@50=1 cup ~540@325=1 L tub | amul berry dazzle
+Chocolate Magic Sundae | 267 3.5 27.3 16.2 | LO | 67@35=1 cup ~540@215=1 L tub | amul chocolate sundae, amul sundae
+Double Sundae | 248 4 29.3 12.8 | O | 67@-=1 cup ~540@230=1 L tub |
+Caramel Chocolate Gold Ice Cream | 228 3.7 26.9 12.1 | LO | 67@-=1 cup ~540@260=1 L tub | amul caramel chocolate
+Choco Crackle Ice Cream | 248 4.8 27 14 | O | 67@-=1 cup ~540@250=1 L tub | amul chocolate crackle, amul choco crackle
+Tiramisu Gold Ice Cream | 227 3.8 26.5 12.2 | O | 67@50=1 cup ~540@350=1 L tub | amul tiramisu
+Afghan Dry Fruit Ice Cream | 226 4 23.6 13.6 | O | ~54@25=1 cup | amul afghan dry fruit, amul dry fruit ice cream
+Tru Santra Mantra Ice Cream | 216.4 3.7 25.7 11 | O | 67@50=1 cup ~540@300=1 L tub | amul santra, amul orange ice cream
+Tru Chikoo Charm Ice Cream | 213 3.8 24.6 11.1 | O | 67@50=1 cup ~540@300=1 L tub | amul chikoo
+Tru Sitaphal Bliss Ice Cream | 156 2.7 19 7.9 /67 | O | 67@50=1 cup ~540@300=1 L tub | amul sitaphal
+Tru Mango Ice Cream | 213 3.8 24.6 11.1 | S | 67@50=1 cup ~540@300=1 L tub |
+Tru Guava Ice Cream | 213 3.8 24.6 11.1 | S | 67@50=1 cup ~540@300=1 L tub | amul guava ice cream
+Ice Lounge Belgian Chocolate Ice Cream | 242 4.6 23.3 14.8 | L | 67@-=1 cup ~540@400=1 L tub | amul belgian chocolate ice cream
+Vanilla Sandwich Ice Cream | 309.4 5.5 45.3 12.6 | O | ~53@30 | amul sandwich, amul ice cream sandwich, amul sandwich ice cream
+Chocolate Brownie Sandwich Gold | 330.4 5.4 43.2 15.2 | O | ~56@40 | amul brownie sandwich
+Cassatta | 248 4.9 25.6 15.1 | S | ~80@60 | amul cassata
+Falooda Ice Cream | 216 3.7 20.9 13 | S | 67@40=1 cup ~540@300=1 L tub | amul falooda
+Pan Nawabi Ice Cream | 216 3.7 20.9 13 | S | 67@35=1 cup | amul paan ice cream
+Khatta Meetha Mango Ice Cream | 206 3.5 21.8 11.7 | S | 67@35=1 cup |
+Roasted Almond Ice Cream | 237 4.3 22.9 14.3 | S | 67@-=1 cup ~540@300=1 L tub |
+Moroccan Dry Fruit Ice Cream | 226 4 23.6 13.6 | S | 67@-=1 cup ~540@300=1 L tub |
+
+[Amul | CHOCOLATE]
+Milk Chocolate | 545 8.4 57.4 31.4 | LO | 150@180 | amul smooth and creamy chocolate
+Dark Chocolate | 521 6.4 51.4 33.1 | LO | 150@180 40@- | amul dark chocolate bar, amul 55 dark chocolate
+Bitter Chocolate 75% | 538 9.6 37.4 39.8 | O | 150@180 | amul bitter chocolate, amul 75 dark chocolate
+Bitter Intense Chocolate 90% | 523 12.8 32.8 39.5 | O | 150@180 | amul 90 dark chocolate
+Sugar Free Dark Chocolate | 558 6 56.7 33.8 | O | 150@180 35@- | amul sugar free chocolate
+
+[Kwality Wall's | ICEREAMES]
+Cornetto Butterscotch | 312.9 4.84 38.39 15.97 | O | ~62@40 | cornetto butterscotch, butterscotch cornetto
+Cornetto Double Chocolate | 182 2.2 19.6 10.5 /61 | O | 61@40 | cornetto, cornetto chocolate, cornetto double chocolate, chocolate cornetto
+Cornetto Choco Vanilla | 272.6 5.2 37.1 11.9 | O | ~62@30 | cornetto choco vanilla
+Cornetto Disc Oreo | 249 3 30.5 12.8 /72 | O | 72@70 | cornetto oreo, cornetto disc
+Cornetto Disc Choco Brownie | 347.2 4.4 43.5 16.7 | O | 72@60 | cornetto choco brownie, cornetto brownie
+Chocolate Feast | 398 3.2 35.6 27.3 | O | 62@35 | feast, choco feast, feast ice cream
+Oreo & Cream Tub | 237.7 3.8 28.9 11.9 | LO | 67@-=1 cup | 
+Choco Brownie Fudge Ice Cream | 238.3 4.7 34 9.8 | O | ~54@45=1 cup |
+Vanilla Ice Cream | 224.5 3.8 24.3 12.5 | O | 67@-=1 cup ~380@160=700 ml tub |
+[Magnum | ICEREAMES]
+Almond | 353.2 5.3 29.8 23.7 | LO | 62@80 | magnum, magnum chocolate almond
+Chocolate Truffle | 322 4.6 31.7 19.8 | O | 63@80 | magnum truffle
+Brownie | 345 5.5 31.3 22.4 | O | 61@80 |
+Pistachio | 334.4 5.4 31.2 21.2 | L | 61@90 | magnum pista
+
+[Havmor | ICEREAMES]
+Zulubar Dark Crunch | 431 4.5 38.6 28.8 | O | ~60@50 | havmor zulubar, zulubar
+
+[Haldiram's | SNACKS]
+Bhujia Sev | 601 12.9 37.1 43.5 | O | 200@60 | haldiram bhujia, haldirams bhujia, haldiram bhujia
+Aloo Bhujia | 564 9 47.7 37.5 | O | 200@60 | haldiram aloo bhujia, haldirams aloo bhujia
+Moong Dal | 476 21.3 50.7 20.9 | LO | 200@55 35@- | haldiram moong dal, haldirams moong dal, haldiram mung dal
+Khatta Meetha | 528.9 11.2 57.8 28.1 | LO | 200@55 23@- | haldiram khatta meetha, haldirams khatta meetha
+Takatak | 551 6 55.2 34.1 | O | 90@25 | haldiram takatak, haldirams takatak, haldiram taka tak, takatak
+Mast Masala Chips | 546 6 54 34 | O | 81@50 | haldiram chips, haldirams chips, haldiram masala chips
+
+[Pringles | SNACKS]
+Original | 523 5 62.8 27.9 | L | 102@110 40@55 | pringles, pringles salted, pringles classic salted
+Desi Masala Tadka | 518 4.7 61.2 28.3 | LO | 102@110 40@55 | pringles masala
+Pizza | 514 5.7 61.1 27.4 | L | 102@110 40@55 |
+Tangy Tomato Twist | 510 4.7 63.4 26.5 | L | 102@110 40@55 | pringles tomato
+Peri Peri | 522 5.2 61.5 28.5 | L | 102@110 40@55 |
+
+[ACT II | SNACKS]
+Classic Salted Popcorn | 494 5 61 28 | O | 40@25 | act ii popcorn, act 2 popcorn, act two popcorn, act ii
+[Crax | SNACKS]
+Curls Chatpata Masala | 490 6.3 62 24 | O | 82@60 | crax curls, crax
+Corn Rings Tangy Tomato | 501 4.6 62.8 25.7 | O | 53@25 | crax rings, crax corn rings
+Fritts Sour Cream & Onion | 491 5.5 66.5 22.5 | L | 57@25 | crax fritts
+Ragi Chips | 512 8.5 55.8 27 | O | 80@50 |
+[Balaji | SNACKS]
+Masala Masti Wafers | 539 7.4 56.9 29.5 | L | 140@40 | balaji masala masti, balaji wafers, balaji chips, balaji
+[Yellow Diamond | SNACKS]
+Plain Salted Chips | 543.8 8 54.5 32.6 | L | 75@50 | yellow diamond chips, yellow diamond
