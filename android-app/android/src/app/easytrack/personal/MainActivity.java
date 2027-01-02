@@ -12,6 +12,9 @@ import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,6 +36,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -43,6 +47,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /** Shows the screens in app/ and gives them the phone's voice typing, files and back button. */
 public class MainActivity extends Activity {
@@ -146,6 +151,28 @@ public class MainActivity extends Activity {
         asked = null;
     }
 
+    private void holdIcon(String mine) {
+        ShortcutManager manager = getSystemService(ShortcutManager.class);
+        if (manager == null) return;
+        List<ShortcutInfo> all = new ArrayList<>();
+        try {
+            all.add(held("speak", "Speak", R.mipmap.hold_speak, 0));
+            JSONArray cuts = new JSONArray(mine);
+            for (int i = 0; i < cuts.length() && all.size() < manager.getMaxShortcutCountPerActivity(); i++) {
+                JSONObject cut = cuts.getJSONObject(i);
+                all.add(held("cut:" + cut.getString("id"), cut.getString("name"), cut.optBoolean("food") ? R.mipmap.hold_food : R.mipmap.hold_money, i + 1));
+            }
+            manager.setDynamicShortcuts(all);
+        } catch (JSONException | RuntimeException refused) {
+            // The app works the same without them
+        }
+    }
+
+    private ShortcutInfo held(String what, String name, int icon, int rank) {
+        return new ShortcutInfo.Builder(this, what).setShortLabel(name).setLongLabel(name).setIcon(Icon.createWithResource(this, icon)).setRank(rank)
+                .setIntent(new Intent(this, MainActivity.class).setAction(what).putExtra(Widget.OPEN, what)).build();
+    }
+
     /** The page may use the camera, and nothing else, once the person allows it for the app. */
     private void allowCamera(PermissionRequest request) {
         if (!HOST.equals(request.getOrigin().getHost()) || !Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
@@ -202,6 +229,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void widgets(String shown) {
             Widget.keep(MainActivity.this, shown);
+        }
+
+        /** What shows when the app's icon is held down: Speak, then the person's first shortcuts. */
+        @JavascriptInterface
+        public void shortcuts(String mine) {
+            holdIcon(mine);
         }
 
         /** A short touch on the finger. The phone skips it when touch feedback is off in its settings. */

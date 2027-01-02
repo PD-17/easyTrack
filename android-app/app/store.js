@@ -173,7 +173,7 @@ function readBackup(text) {
       category: Object.hasOwn(CATEGORIES, e.category) ? e.category : "Other",
       items: itemsIn(e.items)})).sort((a, b) => b.at - a.at),
     shortcuts: (Array.isArray(data.shortcuts) ? data.shortcuts : []).slice(0, 100).map(s => ({
-      id: newId(), name: words(s?.name, 100), price: s?.items?.length && s.price === null ? null : number(s?.price) || 0, ...(s?.items?.length && {kind: s.kind === "calories" ? "calories" : "both", items: itemsIn(s.items)}),
+      id: newId(), name: words(s?.name, 100), price: s?.price === null ? null : number(s?.price) || 0, ...Object.fromEntries(["spot", "label"].map(f => [f, words(s?.[f], 40)]).filter(f => f[1])), ...(s?.label === "" && {label: ""}), ...(MEALS.includes(s?.meal) && {meal: s.meal}), ...(number(s?.rank) !== null && {rank: s.rank}), ...(s?.items?.length && {kind: s.kind === "calories" ? "calories" : "both", items: itemsIn(s.items)}),
       category: Object.hasOwn(CATEGORIES, s?.category) ? s.category : "Other", ...(METHODS.includes(s?.method) && {method: s.method})})),
     spots: (Array.isArray(data.spots) ? data.spots : []).slice(0, 60).filter(s => spotName(s?.name)).map(s => ({name: spotName(s.name), menu: (Array.isArray(s.menu) ? s.menu : []).slice(0, 400)
       .filter(m => words(m?.name, 60).trim() && positive(m.price)).map(m => ({name: words(m.name, 60), price: m.price, ...(words(m.group, 30).trim() && {group: words(m.group, 30).trim()}), ...(words(m.size, 20).trim() && {size: words(m.size, 20).trim()})}))})),
@@ -312,8 +312,12 @@ function logRecurring() {
 // Every word must start a word of the entry: its name, category, meal, price or date
 const plain = text => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}.]+/gu, " ").trim();
 function findEntries(query) {
-  const wanted = plain(query).split(" ").filter(Boolean);
+  const wanted = plain(query).split(" ").filter(Boolean), names = wanted.filter(w => !LITTLE_WORDS.has(w));
   if (!wanted.length) return [];
+  const found = entriesWith(wanted);
+  return found.length || !names.length ? found : entriesWith(names);  // "shoes in october"
+}
+function entriesWith(wanted) {
   return store.entries.filter(e => {
     if (store.tracks === "money" ? e.kind === "calories" : store.tracks === "calories" && !e.items.length) return false;
     const about = " " + plain([e.text, ...e.items.flatMap(i => [i.name, i.meal]), ...(e.kind === "calories" ? [] : [e.category, e.price, e.method || ""]), e.spot || "", e.payee || "", labelOf(e),

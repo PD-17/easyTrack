@@ -1,5 +1,8 @@
-3.8
-Split a bill by name: each person's share is added to Lent and borrowed with the amount, also when someone else paid.
-Say it in one go, as in "dinner 600 split with Rahul 200 and Priya 150" or "Rahul paid 600 for dinner, split with me".
-Amul under Eateries has a full menu in groups, with updated prices and the calories from the labels.
-The Whole Truth protein powders, logged by the scoop.
+3.9
+Tap a category in History or Budgets to see every expense in it for that month, and move between months there.
+Ask by month and by label: "december expenses", "calories by month", "expenses by label", "goa trip in december".
+The bars in an answer open the entries behind them, and each label's page shows what it cost by month.
+Shortcuts can have a category, eatery, label, meal and way to pay. Change one with Edit, and move it up to show it first.
+Leave a shortcut's price empty and it asks for the price each time. Say a shortcut's name to log it, such as "auto to college 45".
+Make a new category right where you choose one, and make a shortcut from any entry or log it again.
+Hold the app's icon to speak or use your first three shortcuts.

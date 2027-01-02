@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="page">#000000</color>
+    <color name="hold_speak">#39ff14</color>
+    <color name="hold_food">#ffb82e</color>
+    <color name="hold_money">#62c6ee</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/page</item>
         <item name="android:statusBarColor">@color/page</item>

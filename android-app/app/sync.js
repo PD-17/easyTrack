@@ -74,6 +74,7 @@ function takeRows(rows) {
   store.entries = of("entry").map(r => r[1]).sort((a, b) => b.at - a.at);
   store.moves = of("move").map(r => r[1]).sort((a, b) => b.at - a.at);
   for (const [kind, by] of Object.entries(KEYED)) store[kind] = inOrder(kind, store[kind].map(x => String(x[by]))).map(r => r[1]);
+  store.shortcuts.sort((a, b) => (a.rank ?? 1000) - (b.rank ?? 1000));
   store.weights.sort((a, b) => compare(b.day, a.day));
   for (const kind of NAMED) store[kind] = {...(kind === "goals" ? EMPTY.goals : {}), ...Object.fromEntries(of(kind))};
   for (const kind of WORDS) store[kind] = inOrder(kind, store[kind]).map(r => r[0]);

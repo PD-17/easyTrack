@@ -73,6 +73,14 @@ function labelsPage() {
     ${state.labelEdit ? labelNameForm("") : `<button class="link more" data-do="label-edit">${icon("add")}Add a label</button>`}`);
 }
 
+// What a label cost in each of its months, and the calories in it
+function labelMonths({name, entries}) {
+  const months = [...new Set(entries.map(e => monthOf(e.at)))].slice(0, 12), food = store.tracks !== "money";
+  if (!months.some(n => n < 0)) return [];  // this month is at the top already
+  const rows = months.map(n => { const there = entries.filter(e => monthOf(e.at) === n), paid = purchases(there); return [n, sum(paid, e => e.price), paid.length, food ? sum(there, kcalOf) : 0]; }), most = Math.max(...rows.map(r => r[1]), 1);
+  return rows.map(([n, paid, times, kcal]) => [`${monthName(n)} ${new Date(monthStart(n)).getFullYear()}`, rupees(paid), paid / most, [times && count(times, "purchase"), kcal && `${fmt(kcal)} kcal`].filter(Boolean).join(" · "), false, {label: name, month: n, ...(!times && {measure: "kcal"})}]);
+}
+
 function labelPage() {
   const one = allLabels().find(l => l.name === state.labelled);
   if (!one) { state.page = "labels"; return labelsPage(); }
@@ -81,6 +89,7 @@ function labelPage() {
     ${state.labelEdit ? labelNameForm(one.name) : ""}
     ${strip([cell("In all", rupees(sum(paid, e => e.price)), first ? `${count(paid.length, "purchase")} since ${new Date(first.at).toLocaleDateString("en-IN", {day: "numeric", month: "short"})}` : "No purchases yet"), cell(monthName(), rupees(sum(month, e => e.price)), count(month.length, "purchase"))])}
     ${others.length ? `<p class="note">${others.map(([n, says]) => `${rupees(n)} of it ${says}.`).join(" ")}</p>` : ""}
+    ${(rows => rows.length ? panel("By month", "", bars(rows)) : "")(labelMonths(one))}
     ${panel("Used for payments to", "", `<div>${one.payees.map(([key, l]) => state.label?.key === key ? payeeForm() : line(l.said, "On every statement you import", l.category, key, "name-payee")).join("")}</div>
       ${state.label && !state.label.key ? payeeForm() : `<button class="link more" data-do="name-payee">${icon("add")}Add someone you pay</button>`}`)}
     ${one.entries.length ? panel("Entries", "", byDay(one.entries, state.shown, entryRow) + (one.entries.length > state.shown ? `<button class="quiet wide" data-do="more">Show more</button>` : "")) : ""}`;
@@ -91,6 +100,7 @@ function renameLabel(old, name) {
   const had = store.entries.filter(e => labelOf(e) === old);
   for (const [key, l] of Object.entries(store.labels)) if (l.name === old) { if (l.said) store.labels[key] = {...l, name}; else delete store.labels[key]; }
   keepLabel(name);
+  for (const s of store.shortcuts) if (s.label === old) s.label = name;
   for (const e of had) {
     if (e.payee && !e.items.length && e.text === old) e.text = name;  // an import is called by its label
     if (e.label === old || labelOf(e) !== name) e.label = name;
@@ -100,10 +110,13 @@ function removeLabel(name) {
   const rows = Object.entries(store.labels).filter(l => l[1].name === name), had = store.entries.filter(e => e.label === name);
   for (const [key] of rows) delete store.labels[key];
   for (const e of had) delete e.label;
-  state.dropped = {name, rows, had: had.map(e => e.id)};
+  const cuts = store.shortcuts.filter(s => s.label === name);
+  for (const s of cuts) delete s.label;
+  state.dropped = {name, rows, had: had.map(e => e.id), cuts: cuts.map(s => s.id)};
 }
 function bringLabel() {
-  const {name, rows, had} = state.dropped;
+  const {name, rows, had, cuts = []} = state.dropped;
+  for (const s of store.shortcuts) if (cuts.includes(s.id)) s.label ??= name;
   for (const [key, l] of rows) store.labels[key] ??= l;
   for (const e of store.entries) if (had.includes(e.id)) e.label ??= name;
 }

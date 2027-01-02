@@ -80,7 +80,11 @@ div.wide { width: auto; }
 .bought::before { border-radius: 2px; background: var(--money); }
 
 .edits .line { flex-wrap: wrap; gap: 0 var(--s4); }
-.edits .line > span:first-child { flex: 1 1 6rem; overflow-wrap: anywhere; }
+.edits .line > :is(span:first-child, .up + span) { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; }
+.edits .ways { display: flex; gap: var(--s4); margin-left: auto; }
+.edits .up { flex: none; width: var(--tap); min-height: var(--tap); padding: 0; margin: 0 -0.5rem 0 -0.75rem; }
+.kind { display: grid; gap: var(--s2); }
+.kind h3 { margin: 0; }
 
 /* One row that scrolls sideways, so it never pushes the page down */
 .quick { flex-wrap: nowrap; overflow-x: auto; margin: -0.25rem calc(-1 * var(--s4)); padding: 0.25rem var(--s4); scrollbar-width: none; }
@@ -346,7 +350,9 @@ main > .top { margin-bottom: calc(-1 * var(--s2)); }
 .months .lit button { color: var(--text); }
 .shares { display: grid; gap: var(--s3); }
 .shares div { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem var(--s3); }
-.shares b { font-weight: 600; }
+.shares button { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem var(--s3); width: 100%; min-height: 3rem; padding: var(--s1) 0; border: 0; border-radius: 0; background: none; font-weight: inherit; text-align: left; align-content: center; }
+.shares b { display: flex; align-items: center; gap: 0.15rem; font-weight: 600; }
+.shares b svg { width: 1.1rem; height: 1.1rem; color: var(--quiet); }
 .shares i { grid-column: 1 / -1; height: 0.5rem; border-radius: 0.25rem; background: var(--sheet); }
 .shares u { display: block; height: 100%; border-radius: 0.25rem; background: var(--tint); }
 .shares .over u { background: var(--bad); }

@@ -110,8 +110,8 @@ function plate(eaten, centre = "", tappable = false) {
 }
 
 // A list with a heading for each day, and what was spent that day
-const byDay = (all, show, row) => { let last; return all.slice(0, show).map(e => {
-  const day = dayStart(e.at), paid = day !== last && sum(ownMoney(all.filter(x => dayStart(x.at) === day)), x => x.price), head = day === last ? "" : `<h3><span>${dayName(e.at)}</span>${paid ? rupees(paid) : ""}</h3>`;
+const byDay = (all, show, row, total) => { let last; return all.slice(0, show).map(e => {
+  const day = dayStart(e.at), there = day === last ? [] : all.filter(x => dayStart(x.at) === day), paid = sum(ownMoney(there), x => x.price), head = day === last ? "" : `<h3><span>${dayName(e.at)}</span>${total ? total(there) : paid ? rupees(paid) : ""}</h3>`;
   last = day; return head + row(e); }).join(""); };
 
 // What can be picked on the check screen: it shows the choice, and the phone's own list opens over it
@@ -120,15 +120,16 @@ const pill = (label, name, options, chosen, empty = "") => `<label class="pill${
 
 // The page each page goes back to. Money, Add and Food are at the top.
 const UP = {su: "money", balance: "money", people: "money", spots: "money", spot: "spots", budgets: "money", history: "money", recurring: "money", shortcuts: "money", statement: "money", savings: "money", labels: "money", label: "labels", update: "settings",
-  meal: "food", activity: "food", foods: "food", mess: "food", week: "food", weight: "food"};
+  get list() { return inFood(state.list) ? "food" : "history"; }, meal: "food", activity: "food", foods: "food", mess: "food", week: "food", weight: "food"};
 const tabOf = page => UP[page] ? tabOf(UP[page]) : page;
 const topBar = (title, note = "") => `<div class="head top"><button class="plain back" data-do="page" data-value="${UP[state.page]}" aria-label="Back">${icon("left")}</button><h1>${esc(title)}</h1><span>${note}</span></div>`;
 // Settings, Search and Scan open from anywhere, so their arrow returns to the page before them
 const backBar = title => `<div class="head top"><button class="plain back" data-do="back" aria-label="Back">${icon("left")}</button><h1>${esc(title)}</h1></div>`;
 const subPage = (title, note, body) => `<section class="panel">${topBar(title, note)}${body}</section>`;
 
-const bars = rows => `<div class="shares">${rows.map(([name, value, share, note, over]) => `<div><span>${esc(name)}${note ? `<small>${esc(note)}</small>` : ""}</span><b>${esc(value)}</b>
-  <i class="${over ? "over" : ""}"><u style="width:${Math.min(100, 100 * share)}%"></u></i></div>`).join("")}</div>`;
+// opens: what a bar is made of, shown on a page of its own (see listPage)
+const bars = rows => `<div class="shares">${rows.map(([name, value, share, note, over, opens]) => `<${opens ? `button data-do="open-list" data-value="${esc(JSON.stringify(opens))}"` : "div"}><span>${esc(name)}${note ? `<small>${esc(note)}</small>` : ""}</span><b>${esc(value)}${opens ? icon("right") : ""}</b>
+  <i class="${over ? "over" : ""}"><u style="width:${Math.min(100, 100 * share)}%"></u></i></${opens ? "button" : "div"}>`).join("")}</div>`;
 
 const MOST = 99999999;  // ten crore. More than that is a slip of the finger
 const field = (label, name, value, extra = "") => `<label>${esc(label)}<input name="${name}" type="number" inputmode="decimal" min="0" step="any"
@@ -162,11 +163,19 @@ window.addEventListener("resize", () => {
   document.body.classList.toggle("keyboard", innerHeight < tallest * 0.75);
 });
 
-const canPay = s => s.price !== null;  // a shortcut for food can be without a price
+// A shortcut: {id, name, price, category, and where it's known method, spot, label, meal, kind and items}. One without a kind is only money.
+// Without a price it's only calories, or the price is asked for each time.
+const canPay = s => s.kind !== "calories";
+const asksPrice = s => s.price === null && canPay(s) && store.tracks !== "calories";
 // One tap to log: the person's shortcuts, or what they log most until they have any. Edit takes things off, and makes shortcuts.
-const canLog = s => store.tracks === "both" || (store.tracks === "money" ? s.price !== null : Boolean(s.items?.length));
+const canLog = s => store.tracks === "both" || (store.tracks === "money" ? canPay(s) : Boolean(s.items?.length));
 const worthOf = e => store.tracks !== "calories" && e.kind !== "calories" && e.price ? rupees(e.price) : e.items?.length && sum(e.items, i => i.kcal) ? `${fmt(sum(e.items, i => i.kcal))} kcal` : "";
-const shortcutPill = s => `<button class="${s.items?.length && store.tracks !== "money" ? "ate" : "bought"}" data-do="shortcut" data-id="${esc(s.id)}"><span>${esc(s.name)}</span><small>${worthOf(s)}</small></button>`;
+const shortcutPill = s => `<button class="${s.items?.length && store.tracks !== "money" ? "ate" : "bought"}" data-do="shortcut" data-id="${esc(s.id)}"><span>${esc(s.name)}</span><small>${asksPrice(s) ? "₹ ?" : worthOf(s)}</small></button>`;
+// In a list to change them: first to last is the order they're shown in
+const cutRow = (s, n) => `<div class="line"><button class="plain up" data-do="raise-shortcut" data-id="${esc(s.id)}" aria-label="Move ${esc(s.name)} up" ${n ? "" : "disabled"}>${icon("up")}</button><span><b>${esc(s.name)}</b><small>${esc([asksPrice(s) ? "Asks the price" : worthOf(s), ...aboutCut(s)].filter(Boolean).join(" · "))}</small></span>
+  <span class="ways"><button class="link" data-do="edit-shortcut" data-id="${esc(s.id)}" aria-label="Edit ${esc(s.name)}">Edit</button><button class="link bad" data-do="drop-shortcut" data-id="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">Remove</button></span></div>`;
+const aboutCut = (s, grouped) => [!grouped && s.category, s.method, s.spot, s.label !== s.spot && s.label, s.meal].filter(Boolean);
+const newCut = () => `<button class="link more" data-do="new-shortcut">${icon("add")}New shortcut</button>`;
 function againPanel() {
   const mine = store.shortcuts.filter(canLog), common = commonEntries(), edit = state.editAgain && (mine.length || common.length || store.notAgain.length);
   const head = (name, more = "") => `<div class="head"><h2>${name}</h2>${more}</div>`, button = `<button class="link" data-do="edit-again">${edit ? "Done" : "Edit"}</button>`;
@@ -174,8 +183,9 @@ function againPanel() {
   if (!edit) return `<section class="again">${mine.length ? `${head("Shortcuts", button)}<div class="pills">${mine.slice(0, 12).map(shortcutPill).join("")}</div>${mine.length > 12 && store.tracks !== "calories" ? `<button class="link more" data-do="page" data-value="shortcuts">See all ${mine.length}</button>` : ""}` :
     `${head("Log again", common.length || store.notAgain.length ? button : "")}${common.length ? `<div class="pills">${common.map(e => `<button class="${e.items.length ? "ate" : "bought"}" data-do="again" data-id="${esc(e.id)}"><span>${esc(titleOf(e))}</span><small>${worthOf(e)}</small></button>`).join("")}</div>` :
       `<p class="note">What you log most often shows up here, so you can log it again in one tap.</p>`}`}</section>`;
-  return `<section class="again edits">${mine.length ? `${head("Shortcuts", button)}<div>${mine.map(s => row(s.name, worthOf(s), `<button class="link bad" data-do="drop-shortcut" data-id="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">Remove</button>`)).join("")}</div>` : ""}
+  return `<section class="again edits">${mine.length ? `${head("Shortcuts", button)}<div>${mine.map(cutRow).join("")}</div>` : ""}
     ${common.length ? `${head("Logged often", mine.length ? "" : button)}<div>${common.map(e => row(titleOf(e), worthOf(e), `<button class="link" data-do="make-shortcut" data-id="${esc(e.id)}" aria-label="Make ${esc(titleOf(e))} a shortcut">Make shortcut</button><button class="link bad" data-do="not-again" data-id="${esc(e.id)}" aria-label="Remove ${esc(titleOf(e))}">Remove</button>`)).join("")}</div>` : mine.length ? "" : head("Log again", button)}
+    ${newCut()}
     <p class="note">${mine.length ? "Your shortcuts show here in place of what you log often. Your log isn't changed." : "Once you make a shortcut, your shortcuts show here instead. Your log isn't changed."}</p>
     ${store.notAgain.length ? `<button class="link more" data-do="again-back">Bring back what you removed</button>` : ""}</section>`;
 }
@@ -270,14 +280,52 @@ function historyPage() {
       (all.length > state.shown ? `<button class="quiet wide" data-do="more">Show more</button>` : "") : `<p class="note">Nothing bought yet. Say or type a purchase on the Add page, and it shows up here.</p>`)}`;
 }
 
-const shortcutsPage = () => subPage("Shortcuts", store.shortcuts.length ? `<button class="link" data-do="edit-shortcuts">${state.editShortcuts ? "Done" : "Edit"}</button>` : "",
-  `${store.shortcuts.length ? `<div class="cards">${store.shortcuts.map(s => `<button class="card" data-do="${state.editShortcuts ? "drop-shortcut" : "shortcut"}" data-id="${esc(s.id)}">
-    <small>${state.editShortcuts ? "Tap to remove" : esc([s.category, s.method].filter(Boolean).join(" · "))}</small><b>${esc(s.name)}</b><span>${s.price === null ? worthOf(s) : rupees(s.price)}</span></button>`).join("")}</div>` :
-    `<p class="note">Save something you pay for often, then log it in one tap.</p>`}
-  <details ${store.shortcuts.length ? "" : "open"}><summary class="more">${icon("add")}Add a shortcut</summary><form class="grid edit" data-submit="shortcut"><label class="wide">Name<input name="name" required maxlength="100" placeholder="Auto to college"></label>
-    ${field("Price (₹)", "price", null, "required")}${select("Category", "category", categories(), "Travel")}
-    <div class="wide">${select("Paid with", "method", payments(), "")}</div>
-    <button class="main go wide">Save</button></form></details>`);
+function shortcutsPage() {
+  const all = store.shortcuts.filter(canLog), kinds = [...new Set(all.map(s => s.category))].sort((a, b) => all.filter(s => s.category === b).length - all.filter(s => s.category === a).length), grouped = kinds.length > 1;
+  const card = s => `<button class="card" data-do="shortcut" data-id="${esc(s.id)}"><small>${esc(aboutCut(s, grouped).join(" · "))}</small><b>${esc(s.name)}</b><span>${asksPrice(s) ? "Asks the price" : worthOf(s) || rupees(0)}</span></button>`;
+  return subPage("Shortcuts", all.length ? `<button class="link" data-do="edit-shortcuts">${state.editShortcuts ? "Done" : "Edit"}</button>` : "", `
+    ${!all.length ? `<p class="note">Save something you eat or pay for often, then log it in one tap.</p>` : state.editShortcuts ? `<div class="edits">${all.map(cutRow).join("")}</div><p class="note">The first ones also show on the Add and Money pages.</p>` :
+      grouped ? kinds.map(k => `<div class="kind"><h3><span>${esc(k)}</span></h3><div class="cards">${all.filter(s => s.category === k).map(card).join("")}</div></div>`).join("") : `<div class="cards">${all.map(card).join("")}</div>`}
+    ${newCut()}`);
+}
+
+// A shortcut is made and changed on the check screen, since it holds the same things as an entry. from: a shortcut, or what a new one starts from
+function openCut(from = {}) {
+  const kind = from.kind || (store.tracks === "calories" ? "calories" : "money");
+  startDraft({cut: from.id || "new", text: from.name || "", kind, price: from.price ?? null, category: from.category || "Food", method: from.method || null, spot: from.spot || null, label: from.label, meal: from.meal || "", back: state.page,
+    items: kind === "money" ? [] : from.items?.length ? from.items.map((i, n, all) => itemAgain(i, false)) : [{...draftItem(), open: true, more: true}]});
+}
+const cutOf = e => ({name: titleOf(e).slice(0, 100), price: e.kind === "calories" ? null : e.price, category: e.category, method: e.method, spot: e.spot, label: e.label, ...(e.kind !== "money" && e.items.length && {kind: e.kind, items: e.items})});
+function finishCut() {
+  const d = state.draft, food = d.kind !== "money", paid = d.kind !== "calories", name = d.text.trim().slice(0, 100) || (food ? d.items.map(i => i.name).filter(Boolean).join(", ").slice(0, 100) : ""), missing = [...(name ? [] : ["a name"]), ...(food ? missingFood(d) : [])];
+  if (missing.length) { buzz("wrong"); d.problem = `Before saving, add ${missing.join(", and ")}.`; return draw(); }
+  const s = {id: d.cut === "new" ? newId() : d.cut, name, price: paid ? d.price : null, category: food ? "Food" : d.category, ...(paid && d.method && {method: d.method}), ...(d.spot && {spot: d.spot}), ...(paid && labelToSave(d)), ...(food && {kind: d.kind, items: itemsOf(d), ...(d.meal && {meal: d.meal})})};
+  const at = store.shortcuts.findIndex(x => x.id === s.id);
+  if (at < 0) store.shortcuts.push(s); else store.shortcuts[at] = s;
+  inRank(); save(); closeDraft(); buzz("done");
+  notice(`${at < 0 ? "Added" : "Saved"} ${name}`, null, true);
+  draw();
+}
+// These two start from the entry as it was saved
+const unsavedHere = () => draftNow(state.draft) !== state.draft.before && (buzz("wrong"), notice("Save your changes first."), true);
+function logCut(s) {
+  if (!s) return notice("That shortcut was removed.");
+  const ate = Boolean(s.items?.length) && store.tracks !== "money", paid = s.price !== null && store.tracks !== "calories", meal = state.bowl || s.meal || usualMeal();
+  if (asksPrice(s)) {  // everything but the price is filled in
+    const last = store.entries.find(e => e.price && e.text === s.name);
+    startDraft({asks: true, text: s.name, kind: ate ? "both" : "money", category: s.category, method: s.method || null, spot: s.spot || null, label: s.label, meal, items: ate ? s.items.map(i => itemAgain(i, false)) : [], back: state.page, suggested: last ? `It was ${rupees(last.price)} last time.` : null});
+    return setTimeout(() => $('[name="price"]')?.focus(), 0);
+  }
+  const entry = {id: newId(), at: addTime(), text: s.name, kind: !ate ? "money" : paid ? "both" : "calories", price: paid ? s.price : null, category: s.category, ...(paid && s.method && {method: s.method}), ...(s.spot && {spot: s.spot}), ...(paid && labelToSave(s)), items: ate ? s.items.map(i => ({...i, meal})) : []};
+  const before = limits(), kcal = sum(entry.items, i => i.kcal);
+  saveEntry(entry); buzz("done"); const news = reached(before); notice(`Added ${[s.name, paid && rupees(s.price), kcal && `${fmt(kcal)} kcal`].filter(Boolean).join(", ")}${bySU(entry) ? suNow() : ""}${news ? `. ${news}` : ""}`, entry.id, true);
+}
+// A shortcut can be said or typed as well: "auto to college", or "auto to college 45" when the price is another one
+function cutSaid(text) {
+  const said = plain(text).replace(/\.+$/, ""), named = name => store.shortcuts.find(s => canLog(s) && plain(s.name) === name.trim()), price = said.match(/^(.+?)(?: for)?(?: rs\.?)? (\d+(?:\.\d+)?)(?: (?:rs|rupees|rupaye))?$/), other = price && named(price[1]);
+  return named(said) || other && canPay(other) && +price[2] <= MOST && store.tracks !== "calories" && {...other, price: +price[2]};
+}
+const inRank = () => store.shortcuts.forEach((s, n) => { s.rank = n; });  // the order is kept on every device
 
 const inCategory = (entries, category) => sum(entries.filter(e => e.category === category), e => e.price);
 const payments = () => [["", "Not set"], ...METHODS.map(m => [m, m])];
@@ -291,7 +339,7 @@ function budgetsPage() {
   return subPage("Budgets", set.length ? `<button class="link" data-do="budgets">Edit</button>` : "", `
     ${budget ? strip([cell(`All of ${monthName()}`, rupees(spent), leftOf(spent, budget, rupees), spent, budget)]) : ""}
     ${!set.length ? `<p class="note">Set a monthly limit for each category, and see what's left of it here.</p><button class="main wide" data-do="budgets">Set budgets</button>` :
-    bars(set.map(([name, most]) => { const paid = inCategory(month, name); return [name, rupees(paid), paid / most, leftOf(paid, most, rupees), paid > most]; }))}
+    bars(set.map(([name, most]) => { const paid = inCategory(month, name); return [name, rupees(paid), paid / most, leftOf(paid, most, rupees), paid > most, {category: name, month: 0}]; }))}
     ${budget && total > budget ? `<p class="note">These add up to ${rupees(total)}, more than your monthly budget of ${rupees(budget)}.</p>` : ""}`);
 }
 function budgetsTile(month) {
@@ -325,11 +373,33 @@ function monthsPanel(all) {
   const than = paid(now) === paid(before) ? "as" : "than";
   return panel("By month", "", `${monthPick(at, all.at(-1).at, n => paid(inMonth(n)), brief, "", rupees)}
     ${whole.length ? `<p>${change(paid(now), paid(before))} ${than} ${at ? `in ${monthName(at - 1)}` : `at this point in ${monthName(-1)}`}.</p>` : ""}
-    ${rows.length ? bars(rows.map(([name, value, old]) => [name, rupees(value), value / (rows[0][1] || 1), whole.length ? change(value, old) : ""])) : `<p class="note">Nothing bought in ${monthName(at)}.</p>`}
+    ${rows.length ? bars(rows.map(([name, value, old]) => [name, rupees(value), value / (rows[0][1] || 1), whole.length ? change(value, old) : "", false, {category: name, month: at}])) : `<p class="note">Nothing bought in ${monthName(at)}.</p>`}
     ${now.some(e => e.method) ? `<p class="note">${[...METHODS.map(m => [m, paid(now.filter(e => e.method === m))]), ["Not set", paid(now.filter(e => !e.method))]].filter(m => m[1]).map(([m, n]) => `${m} ${rupees(n)}`).join(" · ")}</p>` : ""}
     ${su ? `<p class="note">${rupees(su)} more went on ${feesName()}.</p>` : ""}
     ${parents ? `<p class="note">Your parents paid ${rupees(parents)} more.</p>` : ""}
     ${now.length || su ? `<button class="link start" data-do="search" data-value="${monthName(at)} ${new Date(monthStart(at)).getFullYear()}">See every entry from ${monthName(at)}</button>` : ""}`);
+}
+
+// ---- Everything behind one bar: a category, label, eatery or month ----
+
+// state.list: {category, label, place, method, meal, and month, or from, to and says}. measure: what is added up, money if there's none. With a month, state.month is the one shown.
+const inFood = l => Boolean(l?.measure && l.measure !== "spent");
+const inList = (l, from = 0, to = Infinity) => between(from, to).filter(e => (inFood(l) ? e.items.length : e.kind !== "calories" && e.price !== null) && (!l.category || e.category === l.category) && (!l.place || e.spot === l.place || labelOf(e) === l.place) &&
+  (!l.label || labelOf(e) === l.label) && (!l.method || (e.method || "Not set") === l.method) && (!l.meal || (inFood(l) ? e.items.some(i => i.meal === l.meal) : e.items[0]?.meal === l.meal)));
+function listPage() {
+  const l = state.list, food = inFood(l), at = state.month, monthly = l.month !== undefined, [from, to] = monthly ? [monthStart(at), monthStart(at + 1)] : [l.from, l.to], entries = inList(l, from, to);
+  const worth = list => !food ? sum(l.method ? list : ownMoney(list), e => e.price) : l.measure === "times" ? list.length : sum(foodsIn(list).filter(i => !l.meal || i.meal === l.meal), i => nutrientOf(i, l.measure));
+  const unit = !food ? "" : l.measure === "times" ? "times" : l.measure === "kcal" ? "kcal" : MEASURED[l.measure](0).replace("0 ", ""), show = n => food ? fmt(Math.round(n)) : brief(n), whole = n => food ? `${fmt(Math.round(n))} ${unit}` : rupees(n), inMonth = n => inList(l, monthStart(n), monthStart(n + 1));
+  const months = monthly && inMonth(at - 1), before = monthly && (at ? months : months.filter(e => e.at < monthStart(-1) + Date.now() - monthStart())), now = worth(entries), was = monthly && worth(before), by = Math.round((now - was) * 100) / 100, limit = monthly && !at && !food && l.category && !l.label && !l.place && !l.method && store.budgets[l.category];
+  const others = food || l.method ? [] : PAID_OTHERWISE.map(([method, says]) => [sum(entries.filter(e => e.method === method), e => e.price), says]).filter(o => o[0]), name = [l.label, l.place, l.category, l.method, l.meal].filter(Boolean).join(", ") || (food ? "Food" : "All expenses");
+  return `<section class="panel">${backBar(name)}
+    ${monthly ? `${monthPick(at, inList(l).at(-1)?.at ?? Date.now(), n => worth(inMonth(n)), show, unit, whole)}
+      ${limit ? `<p>${rupees(Math.round(Math.abs(limit - now) * 100) / 100)} ${now > limit ? "over" : "left of"} your ${rupees(limit)} budget.</p>` : ""}
+      ${months.length ? `<p class="note">${by ? `${whole(Math.abs(by))} ${by > 0 ? "more" : "less"} than` : "The same as"} ${at ? `in ${monthName(at - 1)}` : `at this point in ${monthName(-1)}`}.</p>` : ""}` :
+      strip([cell(first(l.says), whole(now), count(entries.length, food ? "entry" : "purchase").replace("entrys", "entries"))])}
+    ${others.length ? `<p class="note">${others.map(([n, says]) => `${rupees(n)} more ${says}.`).join(" ")}</p>` : ""}</section>
+    ${panel(food ? "Entries" : "Expenses", entries.length ? count(entries.length, food ? "entry" : "purchase").replace("entrys", "entries") : "", entries.length ? (food ? byDay(entries, state.shown, e => line(titleOf(e), [e.spot !== titleOf(e) && e.spot, e.items[0].meal, clock(e.at)].filter(Boolean).join(" · "), whole(worth([e])), e.id), list => whole(worth(list))) : byDay(entries, state.shown, purchaseLine)) + (entries.length > state.shown ? `<button class="quiet wide" data-do="more">Show more</button>` : "") :
+      `<p class="note">${food ? "Nothing logged" : "Nothing bought"} ${monthly ? `in ${monthName(at)}` : l.says.replace(/^[TY]/, c => c.toLowerCase())}.</p>`)}`;
 }
 
 const perMonth = () => Math.round(sum(store.recurring, r => r.price * (EVERY[r.every].days ? 365 / 12 / EVERY[r.every].days : 1 / EVERY[r.every].months)));
@@ -364,9 +434,9 @@ function ideas() {
 
 function found() {
   if (!state.query.trim()) return ideas();
-  const question = readQuestion(state.query);
-  if (question) return replyCard(answerTo(question));
-  const list = findEntries(state.query), paid = sum(purchases(list), e => e.price), kcal = sum(list, kcalOf);
+  const question = readQuestion(state.query), list = findEntries(state.query);
+  if (question && !(question.plain && list.length)) return replyCard(answerTo(question));
+  const paid = sum(purchases(list), e => e.price), kcal = sum(list, kcalOf);
   if (!list.length && isQuestion(state.query) && geminiKey()) return `<button class="main wide" data-do="ask">Ask Gemini this</button>`;
   if (!list.length) return `<p class="note">${isQuestion(state.query) ? "I can't work that one out. Try one like: how much did I spend on food this month?" : `Nothing found for “${esc(state.query.trim())}”.`}</p>`;
   const money = store.tracks !== "calories", food = store.tracks !== "money";
@@ -492,7 +562,7 @@ function nourish(item, before) {
 
 function suggestPrice() {
   const d = state.draft;
-  if (d.kind === "calories" || !d.items.length || d.price !== null && !d.suggested) return;
+  if (d.cut || d.asks || d.kind === "calories" || !d.items.length || d.price !== null && !d.suggested) return;
   const listed = d.spot ? menuPrice(d.spot, d.items) : null;
   if (listed !== null) { d.price = listed; d.suggested = `From ${d.spot.replace(/'s$/, "")}'s menu. Change it if you paid something else.`; return; }
   const last = lastPrice(d.items);
@@ -563,34 +633,37 @@ const countable = d => d.items.length > 0 && d.items.every(i => i.kcal !== null)
 function draftPage() {
   const d = state.draft, money = d.kind === "money", kcal = sum(d.items, i => i.kcal);
   const places = shows("spots") && store.spots.length && store.tracks !== "calories", mine = store.moves.some(m => m.from && m.from === d.id);
-  return `<div class="title"><h1>${d.id ? "Edit entry" : d.text ? "Check your entry" : money ? "Add purchase" : "Add food"}</h1>${d.said ? `<button class="link" data-do="edit-text">Edit text</button>` : ""}</div>
+  const cut = Boolean(d.cut);
+  return `<div class="title"><h1>${cut ? d.cut === "new" ? "New shortcut" : "Edit shortcut" : d.id ? "Edit entry" : d.text ? "Check your entry" : money ? "Add purchase" : "Add food"}</h1>${d.said ? `<button class="link" data-do="edit-text">Edit text</button>` : ""}</div>
     ${d.warning ? `<div class="trouble offline" role="alert"><b>${icon("offline")}</b><p>${esc(d.warning)}</p></div>` : ""}
     ${d.about ? `<p class="note">${esc(d.about)}</p>` : ""}
     ${d.menu ? `<div class="ate-menu"><p class="ask">Tap what you skipped</p><div class="chips" role="group" aria-label="What you had">${d.menu.map((i, n) => `<button data-do="ate" data-value="${n}" aria-pressed="${d.items.includes(i)}">${esc(i.said)}</button>`).join("")}</div></div>` : ""}
-    ${money ? `<div class="grid"><label class="wide">What was it for?<input name="text" maxlength="300" value="${esc(d.text)}"></label></div>` :
-      `<div class="items">${d.items.map(itemPanel).join("")}<div class="adds"><button class="link more" data-do="add-food">${icon("add")}Add another food</button>
+    ${money || cut ? `<div class="grid"><label class="wide">${cut ? "Name" : "What was it for?"}<input name="text" maxlength="${cut ? 100 : 300}" value="${esc(d.text)}" ${cut ? `placeholder="${money ? "Auto to college" : "My usual breakfast"}"` : ""}></label></div>` : ""}
+    ${money ? "" : `<div class="items">${d.items.map(itemPanel).join("")}<div class="adds"><button class="link more" data-do="add-food">${icon("add")}Add another food</button>
         ${d.items.length > 1 ? `<p><b data-sum>${d.items.every(i => i.kcal === null) ? "?" : fmt(kcal)}</b> kcal</p>` : ""}</div></div>`}
     ${d.kind !== "calories" && d.also?.length ? `<div class="also"><p class="ask">Saved apart, in your expenses</p>${d.also.map((a, n) => `<div class="line"><span><b>${esc(a.text)}</b><small>${esc(a.category)}</small></span><span class="value">${rupees(a.price)}</span>
       <button class="link bad" data-do="drop-also" data-value="${n}" aria-label="Leave out ${esc(a.text)}">Leave out</button></div>`).join("")}</div>` : ""}
-    ${d.kind === "calories" ? "" : `<section class="sums"><label>Total paid<span class="paid"><b>₹</b><input name="price" type="number" inputmode="decimal" min="0" step="any" value="${d.price ?? ""}" placeholder="0"></span></label>
-      ${d.split !== undefined || mine || d.unequal ? "" : `<button class="slot" data-do="split">Split the bill</button>`}
-      <p class="note">${esc(d.suggested || (d.price !== null ? "" : money ? "Enter 0 if it was free." : "Leave the price empty to log only the calories."))}</p></section>
+    ${d.kind === "calories" ? "" : `<section class="sums"><label>${cut ? "Price" : "Total paid"}<span class="paid"><b>₹</b><input name="price" type="number" inputmode="decimal" min="0" step="any" value="${d.price ?? ""}" placeholder="${cut ? "?" : 0}"></span></label>
+      ${cut || d.split !== undefined || mine || d.unequal ? "" : `<button class="slot" data-do="split">Split the bill</button>`}
+      <p class="note">${esc(cut ? d.price === null ? "Empty, so it asks the price each time." : "Leave it empty to be asked the price each time." : d.suggested || (d.price !== null ? "" : money ? "Enter 0 if it was free." : "Leave the price empty to log only the calories."))}</p></section>
     ${d.unequal ? `<p class="note">This is your share of a split bill. Change what's owed under Lent and borrowed.</p>` : ""}
     ${d.split === undefined ? "" : splitBox(d)}`}
-    <div class="pills">${money ? pill("Category", "category", categories(), d.category) : pill("Meal", "set-meal", MEALS.map(m => [m, m]), d.meal)}
+    <div class="pills">${money ? pill("Category", "category", [...categories(), [NEW, "New category"]], d.category) : pill("Meal", "set-meal", [...(cut ? [["", "By the time of day"]] : []), ...MEALS.map(m => [m, m])], d.meal, "Meal by time")}
       ${places ? pill("Where", "spot", [["", "Not set"], ...[...new Set([...store.spots.map(s => s.name), ...(d.spot ? [d.spot] : [])])].map(s => [s, s])], d.spot || "", "Where") : ""}
       ${store.tracks === "calories" || d.kind === "calories" && !d.label ? "" : labelPill(d)}
       ${d.kind === "calories" || payerOf(d) ? "" : pill("Paid with", "method", payments(), d.method || "", "Paid with")}
       ${store.tracks === "both" ? pill("Log", "kind", [["both", "Both logs"], ["calories", KINDS.calories], ["money", KINDS.money]], d.kind) : ""}
-      <details class="when" ${d.when ? "open" : ""}><summary>${dayName(d.at)}, ${clock(d.at)}${icon("down")}</summary><div class="grid"><label>Day<input type="date" name="date" value="${isoDay(d.at)}" max="${isoDay(Date.now())}"></label>
-      <label>Time<input type="time" name="time" value="${new Date(d.at).toTimeString().slice(0, 5)}"></label></div></details></div>
+      ${cut ? "" : `<details class="when" ${d.when ? "open" : ""}><summary>${dayName(d.at)}, ${clock(d.at)}${icon("down")}</summary><div class="grid"><label>Day<input type="date" name="date" value="${isoDay(d.at)}" max="${isoDay(Date.now())}"></label>
+      <label>Time<input type="time" name="time" value="${new Date(d.at).toTimeString().slice(0, 5)}"></label></div></details>`}</div>
+    ${money && d.sorting ? `<div class="grid"><label class="wide">New category<input name="new-category" maxlength="30" autocomplete="off" enterkeyhint="done"></label></div>` : ""}
     ${newLabelBox(d)}
     ${d.recipe && countable(d) ? recipeForm(d) : ""}
-    ${!money && !d.recipe && countable(d) && !(d.items.length === 1 && d.items[0].food?.own) ? `<button class="link start" data-do="recipe">Save as your own food</button>` : ""}
+    ${!money && !cut && !d.recipe && countable(d) && !(d.items.length === 1 && d.items[0].food?.own) ? `<button class="link start" data-do="recipe">Save as your own food</button>` : ""}
     ${d.onPhone && geminiKey() ? `<button class="link start" data-do="reread">Not right? Ask Gemini</button>` : ""}
-    ${d.id ? `<button class="danger" data-do="delete">Delete entry</button>` : ""}
-    <div class="actions"><p class="problem" role="alert">${esc(d.problem || "")}</p><button class="go" data-do="save">${icon("check")}${d.id ? "Save changes" : "Save"}</button>
-      <button data-do="cancel">${d.id ? "Cancel" : "Discard"}</button></div>`;
+    ${d.id ? `<div class="buttons"><button data-do="log-again">Log again</button><button data-do="cut-from">Make a shortcut</button></div>` : ""}
+    ${d.id ? `<button class="danger" data-do="delete">Delete entry</button>` : cut && d.cut !== "new" ? `<button class="danger" data-do="drop-shortcut" data-id="${esc(d.cut)}">Remove shortcut</button>` : ""}
+    <div class="actions"><p class="problem" role="alert">${esc(d.problem || "")}</p><button class="go" data-do="save">${icon("check")}${d.id || cut && d.cut !== "new" ? "Save changes" : "Save"}</button>
+      <button data-do="cancel">${d.id || cut ? "Cancel" : "Discard"}</button></div>`;
 }
 
 // ---- Movement and touch ----
@@ -684,8 +757,9 @@ const unsavedBox = () => `<div class="trouble blocked unsaved" role="alert"><b>$
 // The pages that were open before this one, so the phone's back gesture returns to them. Each is there once, in the order they were last left.
 const trail = [];
 let here = null, went = false;  // went: the page above was opened to show something, such as a day, and not with the arrow
-const placeNow = () => ({page: state.page, month: state.month, spot: state.page === "spot" ? state.spot : null, label: state.page === "label" ? state.labelled : null, bowl: state.page === "meal" ? state.bowl : null, day: state.day, pick: state.pick ? state.pick.group || state.pick.type : null});
-const samePlace = (a, b) => a.page === b.page && a.spot === b.spot && a.label === b.label && a.bowl === b.bowl && a.pick === b.pick;
+const placeNow = () => ({page: state.page, month: state.month, spot: state.page === "spot" ? state.spot : null, label: state.page === "label" ? state.labelled : null, bowl: state.page === "meal" ? state.bowl : null, day: state.day, pick: state.pick ? state.pick.group || state.pick.type : null,
+  list: state.page === "list" ? state.list : null, reply: state.page === "ai" ? state.reply : null, query: state.page === "search" ? state.query : ""});
+const samePlace = (a, b) => a.page === b.page && a.spot === b.spot && a.label === b.label && a.bowl === b.bowl && a.pick === b.pick && JSON.stringify(a.list) === JSON.stringify(b.list);
 function keepTrail() {
   const now = placeNow(), last = here;
   if (["setup", "broken"].includes(now.page)) { here = null; trail.length = 0; return; }
@@ -707,7 +781,7 @@ function draw() {
   if (!state.draft) keepTrail();
   drawTop();
   const page = $("#page"), same = view === (state.draft ? "draft" : state.page), had = same && parts(page), typed = same ? typedIn(page) : [], button = same ? buttonIn(page) : null;
-  page.innerHTML = (unsaved ? unsavedBox() : "") + (state.draft ? draftPage() : {ai: aiPage, money: moneyPage, food: foodPage, history: historyPage, budgets: budgetsPage, recurring: recurringPage, shortcuts: shortcutsPage, su: suPage, balance: balancePage, people: peoplePage, spots: spotsPage,
+  page.innerHTML = (unsaved ? unsavedBox() : "") + (state.draft ? draftPage() : {ai: aiPage, money: moneyPage, food: foodPage, history: historyPage, list: listPage, budgets: budgetsPage, recurring: recurringPage, shortcuts: shortcutsPage, su: suPage, balance: balancePage, people: peoplePage, spots: spotsPage,
     foods: foodsPage, week: weekPage, weight: weightPage, meal: mealPage, settings: settingsPage, update: updatePage, setup: setupPage, search: searchPage, scan: scanPage, spot: spotPage, mess: messPage, savings: savingsPage, labels: labelsPage, label: labelPage, activity: activityPage, statement: statementPage, broken: brokenPage}[state.page]());
   putBack(page, typed);
   if (button) page.querySelectorAll(button[0])[button[1]]?.focus({preventScroll: true});
@@ -762,7 +836,11 @@ function tellWidgets() {
   if (broken) return;
   const data = JSON.stringify(widgetData());
   if (data !== told) { told = data; phone?.widgets?.(data); }
+  // Holding the app's icon shows the first three shortcuts, unless the app is locked
+  const cuts = JSON.stringify(phone?.lockOn?.() === true ? [] : store.shortcuts.filter(canLog).slice(0, 3).map(s => ({id: s.id, name: s.name, food: Boolean(s.items?.length) && store.tracks !== "money"})));
+  if (cuts !== held) { held = cuts; phone?.shortcuts?.(cuts); }
 }
+let held = "";
 const grow = box => { box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; };
 
 // ---- What happens on a tap ----
@@ -771,6 +849,8 @@ const grow = box => { box.style.height = "auto"; box.style.height = `${box.scrol
 async function read(text, ask = false) {
   text = text.trim().slice(0, 500);
   if (!text || state.busy) return;
+  const cut = ask ? null : cutSaid(text);
+  if (cut) { Object.assign(state, {typed: "", listening: false, trouble: null}); logCut(cut); return draw(); }
   const original = text, asks = ask ? null : readQuestion(text);  // most questions are read on the phone, before anything in them is taken for an entry
   let method, ways, spot, ago, friends;
   if (asks && await answered(text)) return;
@@ -836,12 +916,14 @@ async function read(text, ask = false) {
   draw();
 }
 
+const missingFood = d => d.items.length ? d.items.flatMap(i => !i.name ? ["the name of the food you added"] : !i.quantity ? [`how much ${i.said || i.name} you had`] : []) : ["at least one food"];
+const itemsOf = d => d.items.map(i => ({name: i.name, quantity: i.quantity, unit: i.unit, meal: d.meal || usualMeal(),
+  grams: i.food?.noWeight ? null : i.grams, kcal: i.kcal, protein_g: i.protein_g, carbs_g: i.carbs_g, fat_g: i.fat_g, fibre_g: i.fibre_g ?? null, sugar_g: i.sugar_g ?? null, source: i.food ? i.food.source : null,
+  edited: i.own, estimated: i.guessed || i.typical}));
 function finishDraft() {
+  if (state.draft.cut) return finishCut();
   const d = state.draft, money = d.kind === "money", missing = [];
-  if (!money) {
-    if (!d.items.length) missing.push("at least one food");
-    for (const i of d.items) if (!i.name) missing.push("the name of the food you added"); else if (!i.quantity) missing.push(`how much ${i.said || i.name} you had`);
-  } else {
+  if (!money) missing.push(...missingFood(d)); else {
     if (!d.text.trim()) missing.push("what it was for");
     if (d.price === null) missing.push("what you paid (0 if it was free)");
   }
@@ -853,9 +935,7 @@ function finishDraft() {
   if (d.id && !d.unequal) store.moves = store.moves.filter(m => m.from !== d.id);  // worked out again below
   const before = limits(), kind = d.kind === "both" && d.price === null ? "calories" : d.kind, id = d.id || newId(), label = labelToSave(d);
   saveEntry({id, at: d.at, text: d.text || d.items.map(i => i.name).join(", "), kind, price: kind === "calories" ? null : shared ? shareOf(d) : d.price, ...(kind !== "calories" && d.method && !payer && {method: d.method}), ...(d.spot && {spot: d.spot}), ...(d.ref && {ref: d.ref}), ...(d.payee && {payee: d.payee}), ...label, ...(shared && {bill: d.price}), ...(payer && {payer, among: names.join(", ")}),
-    category: money ? d.category : "Food", items: money ? [] : d.items.map(i => ({name: i.name, quantity: i.quantity, unit: i.unit, meal: d.meal,
-      grams: i.food?.noWeight ? null : i.grams, kcal: i.kcal, protein_g: i.protein_g, carbs_g: i.carbs_g, fat_g: i.fat_g, fibre_g: i.fibre_g ?? null, sugar_g: i.sugar_g ?? null, source: i.food ? i.food.source : null,
-      edited: i.own, estimated: i.guessed || i.typical}))});
+    category: money ? d.category : "Food", items: money ? [] : itemsOf(d)});
   if (d.kind !== "calories") for (const [n, a] of (d.also || []).entries()) saveEntry({id: `${id}-${n}`, at: d.at, text: a.text, kind: "money", price: a.price, category: a.category, items: [], ...(d.method && {method: d.method}), ...(d.label && {label: d.label})});
   if (d.goal) for (const g of store.savings) if (g.id === d.goal) g.entry = id;  // what was saved for is bought
   if (shared) {
@@ -883,6 +963,15 @@ const suNow = () => `. ${feesName()} ${feesName() === "SU" ? "is" : "are"} now $
 // What can be changed on the check screen, to tell whether anything was
 const draftNow = d => JSON.stringify([d.text, d.kind, d.price, d.category, d.method, d.at, d.meal, d.spot, d.label, d.split, d.ways, d.payer, d.shares, d.also, d.items.map(i => [i.name, i.quantity, i.unit, i.grams, ...SAVED.map(f => i[f])])]);
 
+// A category named while choosing one
+function newCategory(d, typed) {
+  const name = categoryName(typed), there = Object.keys(CATEGORIES).find(c => c.toLowerCase() === name.toLowerCase());
+  d.sorting = false;
+  if (!name) return typed.trim() && notice("Start the name with a letter.");
+  if (!there) { store.categories = [...store.categories, name]; applyCategories(); save(); }
+  d.category = there || name;
+}
+
 // Closing without saving. It can be put back for a while, since the back gesture is easy to make by accident.
 // What they said, read once more by Gemini. If that fails, the draft is still there
 async function rereadDraft() {
@@ -900,7 +989,7 @@ async function rereadDraft() {
 function leaveDraft() {
   const d = state.draft, touched = d.id || d.fresh ? draftNow(d) !== d.before : true;
   closeDraft();
-  if (touched) { state.left = d; notice(d.id ? "Changes not saved" : "Entry not saved", "draft", false, 10000); }
+  if (touched) { state.left = d; notice(d.cut ? "Shortcut not saved" : d.id ? "Changes not saved" : "Entry not saved", "draft", false, 10000); }
 }
 
 function closeDraft() {
@@ -920,6 +1009,7 @@ function pickFood(item, food) {
 const places = {};
 const ACTIONS = {
   page: (value, id) => { const {page, bowl, day} = state, same = value === "scan" && bowl;  // what's scanned from a meal's page is for that meal
+    if (here?.page === state.page) here = placeNow();  // with what was typed since it was drawn
     places[state.page] = window.scrollY; state.scrollTo = UP[state.page] === value && places[value] || 0;  // back to where the page was left
     if (state.draft) state.draft = null; Object.assign(state, {page: value, typing: false, open: id ? [id] : [], trouble: null, shown: 15, bowl: same ? bowl : null, day: same || page === "meal" && value === "food" ? day : null, editShortcuts: false, meal: null, query: "", month: 0, editBudgets: false, recur: null, ownFood: null, editFoods: false, move: null, saving: null, reply: null, listed: false, scan: null, person: null, category: null, calc: null, semester: false, spot: null, spotForm: null, messDay: null, scanFor: null, file: null, payday: false, pick: null, goalForm: null, label: null, labelled: null, labelEdit: false, editAgain: false}); window.scrollTo(0, 0); },
   mic() {
@@ -981,6 +1071,7 @@ const ACTIONS = {
   back: () => { goBack(); return false; },
   search: value => { ACTIONS.page("search"); state.query = value || ""; if (!value) setTimeout(() => $('[name="query"]')?.focus(), 0); },
   month: value => { state.month = +value; },
+  "open-list": value => { const list = JSON.parse(value); ACTIONS.page("list"); Object.assign(state, {list, month: list.month || 0}); },
   budgets: () => { state.editBudgets = !state.editBudgets; },
   recur: (_, id) => { state.recur = id || null; },
   "drop-recurring": (_, id) => { store.recurring = store.recurring.filter(r => r.id !== id); state.recur = null; save(); notice("Removed. What it already logged stays."); },
@@ -1035,20 +1126,19 @@ const ACTIONS = {
   rescan: () => { state.scan = null; },
   label: value => { ACTIONS.page("foods"); state.ownFood = {barcode: value, unit: "pack"}; setTimeout(() => $('[data-submit="own-food"]').scrollIntoView({block: "center"}), 0); },
   more: () => { state.shown += 30; },
-  shortcut(_, id) {
-    const s = store.shortcuts.find(x => x.id === id), ate = Boolean(s.items?.length) && store.tracks !== "money", paid = s.price !== null && store.tracks !== "calories", meal = usualMeal();
-    const entry = {id: newId(), at: Date.now(), text: s.name, kind: !ate ? "money" : paid ? "both" : "calories", price: paid ? s.price : null, category: s.category, ...(paid && s.method && {method: s.method}), items: ate ? s.items.map(i => ({...i, meal})) : []};
-    const before = limits(), kcal = sum(entry.items, i => i.kcal);
-    saveEntry(entry); buzz("done"); const news = reached(before); notice(`Added ${[s.name, paid && rupees(s.price), kcal && `${fmt(kcal)} kcal`].filter(Boolean).join(", ")}${bySU(entry) ? suNow() : ""}${news ? `. ${news}` : ""}`, entry.id, true);
+  shortcut: (_, id) => logCut(store.shortcuts.find(s => s.id === id)),
+  "new-shortcut": () => openCut(),
+  "edit-shortcut": (_, id) => openCut(store.shortcuts.find(s => s.id === id)),
+  "cut-from": () => { if (unsavedHere()) return; const e = store.entries.find(x => x.id === state.draft.id), {back} = state.draft; closeDraft(); openCut(cutOf(e)); state.draft.back = back; },
+  "log-again": () => { if (unsavedHere()) return; const e = store.entries.find(x => x.id === state.draft.id), {back} = state.draft; closeDraft(); openEntry(e, true); state.draft.back = back; },
+  "raise-shortcut": (_, id) => {
+    const seen = store.shortcuts.filter(canLog), above = seen[seen.findIndex(s => s.id === id) - 1], all = store.shortcuts, [s] = all.splice(all.findIndex(x => x.id === id), 1);
+    all.splice(above ? all.indexOf(above) : 0, 0, s); inRank(); save();
   },
   "edit-shortcuts": () => { state.editShortcuts = !state.editShortcuts; },
-  "drop-shortcut": (_, id) => { const at = store.shortcuts.findIndex(s => s.id === id); state.oldShortcut = [at, store.shortcuts[at]]; store.shortcuts = store.shortcuts.filter(s => s.id !== id); if (!store.shortcuts.length) state.editShortcuts = false; save(); notice("Shortcut removed", "shortcut"); },
+  "drop-shortcut": (_, id) => { if (state.draft) closeDraft(); const at = store.shortcuts.findIndex(s => s.id === id); state.oldShortcut = [at, store.shortcuts[at]]; store.shortcuts = store.shortcuts.filter(s => s.id !== id); if (!store.shortcuts.length) state.editShortcuts = false; save(); notice("Shortcut removed", "shortcut"); },
   "edit-again": () => { state.editAgain = !state.editAgain; },
-  "make-shortcut": (_, id) => {
-    const e = store.entries.find(x => x.id === id), paid = e.kind !== "calories" && e.price !== null, food = e.items.length > 0;
-    store.shortcuts.push({id: newId(), name: titleOf(e).slice(0, 100), price: paid ? e.price : food ? null : 0, category: e.category, ...(paid && e.method && {method: e.method}), ...(food && {kind: e.kind, items: e.items.map(i => ({...i}))})});
-    save(); buzz("done"); notice("Shortcut added", null, true);
-  },
+  "make-shortcut": (_, id) => openCut(cutOf(store.entries.find(x => x.id === id))),
   "not-again": (_, id) => { const key = againKey(store.entries.find(e => e.id === id)); store.notAgain.push(key); state.offAgain = key; save(); notice("Removed from here. Your log isn't changed.", "again"); },
   "again-back": () => { store.notAgain = []; save(); notice("They can show up here again"); },
   undo: (_, id) => { deleteEntry(id); notice("Removed"); },
@@ -1094,7 +1184,7 @@ document.addEventListener("click", event => {
   const button = event.target.closest("[data-do]");
   if (!button) return;
   const {do: name, value, id} = button.dataset, inItem = button.closest("[data-item]");
-  if (!["save", "save-rows", "shortcut", "make-shortcut", "log-food", "use-goal"].includes(name)) buzz(["mic", "delete", "drop"].includes(name) ? "press" : "tap");  // those two say how it went
+  if (!["save", "save-rows", "shortcut", "log-food", "use-goal"].includes(name)) buzz(["mic", "delete", "drop"].includes(name) ? "press" : "tap");  // those two say how it went
   const done = ITEM_ACTIONS[name] && inItem ? ITEM_ACTIONS[name](state.draft.items[inItem.dataset.item], value) : ACTIONS[name](value, id);
   if (done !== false) draw();
   state.opened = null;
@@ -1146,7 +1236,7 @@ document.addEventListener("submit", async event => {
     state.move = null; save(); notice(goal && was < goal.target && savedFor(goal.id) >= goal.target ? `That's all of it. You've saved for ${goal.name}.` : goal ? old ? "Saved" : `${rupees(m.price)} ${m.type === "saved" ? "put aside" : "taken out"}` : old ? "Saved" : `Added ${rupees(m.price)}`, null, true); buzz("done");
   }
   if (what === "category") {
-    const old = form.dataset.id, name = categoryName(given.name), taken = Object.keys(CATEGORIES).some(c => c !== old && c.toLowerCase() === name.toLowerCase());
+    const old = form.dataset.id, name = categoryName(given.name), taken = Object.keys(CATEGORIES).some(c => c !== old && c.toLowerCase() === name.toLowerCase());  // see also newCategory
     if (!name || taken) { buzz("wrong"); return notice(taken ? `You already have ${name}.` : "Start the name with a letter."); }
     if (old && old !== name) renameCategory(old, name);
     store.categories = old ? store.categories.map(c => c === old ? name : c) : [...store.categories, name];
@@ -1163,7 +1253,7 @@ document.addEventListener("submit", async event => {
     const name = spotName(given.name), old = what === "menu" ? spotNamed(state.spot) : null, taken = spotNamed(name);
     if (!name || taken && taken !== old) { buzz("wrong"); return notice(name ? `You already have ${name}.` : "Give it a name."); }
     if (old) {
-      if (old.name !== name) for (const e of store.entries) if (e.spot === old.name) e.spot = name;
+      if (old.name !== name) for (const e of [...store.entries, ...store.shortcuts]) if (e.spot === old.name) e.spot = name;
       const lines = given.menu.split("\n").filter(l => l.trim()).length, menu = readMenuText(given.menu);
       Object.assign(old, {name, menu}); state.spot = name;
       notice(menu.length < lines ? `Saved. ${count(lines - menu.length, "line")} had no price, so ${lines - menu.length === 1 ? "it was" : "they were"} left out.` : "Menu saved", null, true);
@@ -1179,7 +1269,6 @@ document.addEventListener("submit", async event => {
   if (what === "calc") { const b = Object.fromEntries(Object.entries(given).map(([k, v]) => [k, ["age", "height", "kg"].includes(k) ? +v : v])); store.body = b; save(); state.calc = {result: workOutGoal(b)}; }
   if (what === "setup") { for (const g of Object.keys(given)) store.goals[g] = +given[g] || null; store.ready = true; save(); ACTIONS.page("ai"); buzz("done"); }
   if (what === "barcode") return foundBarcode(given.code);
-  if (what === "shortcut") { store.shortcuts.push({id: newId(), name: given.name.trim(), price: +given.price, category: given.category, ...(given.method && {method: given.method})}); save(); }
   if (what === "semester") { store.semesters = [...new Set([...store.semesters, given.from])].sort(); state.semester = false; save(); notice("New semester started", null, true); buzz("done"); }
   if (what === "key" && given.key.trim()) {
     notice("Testing the key…");
@@ -1226,7 +1315,8 @@ document.addEventListener("change", event => {
   const amountGiven = value === "" || !(+value >= 0) ? null : Math.min(+value, box ? 99999 : MOST);
   if (name === "day") state.day = value ? Math.min(new Date(`${value}T04:00`).getTime(), dayStart()) : null;
   else if (name === "price") { d.price = amountGiven; d.suggested = null; }
-  else if (name === "category") d.category = value;
+  else if (name === "category") { d.sorting = value === NEW; if (d.sorting) setTimeout(() => setTimeout(() => $('[name="new-category"]')?.focus(), 0), 0); else d.category = value; }
+  else if (name === "new-category") newCategory(d, value);
   else if (name === "method") d.method = value || null;
   else if (name === "spot") { d.spot = value || null; suggestPrice(); }
   else if (name === "label") pickLabel(d, value);
@@ -1257,7 +1347,6 @@ document.addEventListener("toggle", ({target}) => {
   const box = target.closest?.("[data-item]");
   if (box) { const item = state.draft.items[box.dataset.item]; if (target.open && !item.more) reveal(target); item.more = target.open; }
   else if (target.classList?.contains("when") && state.draft) { if (target.open && !state.draft.when) reveal(target); state.draft.when = target.open; }
-  else if (target.open && view === "shortcuts" && store.shortcuts.length) reveal(target);
 }, true);
 
 // The box to type in gives its place back to Speak when it's left empty
@@ -1300,6 +1389,7 @@ function openFrom(what) {
   if (broken) return;
   if (state.draft) return notice("Save or discard this entry first.");
   if (state.listening || state.busy) return;
+  if (what.startsWith("cut:")) { ACTIONS.page("ai"); ACTIONS.shortcut("", what.slice(4)); return draw(); }
   ACTIONS.page({speak: "ai", health: "settings"}[what] || what);
   if (what === "health") state.open = ["health"];
   if (what === "speak") { store.ready = true; ACTIONS.mic(); }
@@ -1338,7 +1428,7 @@ window.goBack = () => {
   const up = UP[state.page], menu = state.page === "scan" && state.scanFor, before = trail.at(-1), hidden = {calories: "money", money: "food"}[store.tracks];
   if (state.draft) leaveDraft(); else if (menu) { if (menu === "mess") ACTIONS.page("mess"); else ACTIONS.spot("", menu); } else if (["ai", "meal"].includes(state.page) && state.typing && !state.typed.trim()) state.typing = false; else if (before && tabOf(before.page) !== hidden && (before.page !== "spot" || spotNamed(before.spot))) {
     trail.pop();
-    ACTIONS.page(before.page); Object.assign(state, {spot: before.spot, labelled: before.label, bowl: before.bowl, day: before.day ?? null, month: before.month, scrollTo: before.top});
+    ACTIONS.page(before.page); Object.assign(state, {spot: before.spot, labelled: before.label, bowl: before.bowl, day: before.day ?? null, month: before.month, scrollTo: before.top, reply: before.reply, query: before.query, ...(before.list && {list: before.list})});
     if (before.pick) ACTIONS.pick(before.pick);
   } else if (state.pick) state.pick = null; else if (up) ACTIONS.page(up); else if (state.page !== "ai") ACTIONS.page("ai"); else return false;
   here = null;  // what was just left isn't a page to return to
